@@ -32,7 +32,7 @@ frequency_1st = 400    # sampling frequency of the 1st stage residual (CL1OL2, m
 frequency_atm = 200    # sampling frequency of the on-sky 1st stage DM commands
 CL_gain_pyr   = 0.3
 KL_frames     = [-10000, -1]              # [start, end] indices for the timeseries window
-psd_modes     = [0, 10, 20, 30, 40]  # KL mode indices to plot PSDs for
+psd_modes     = [0, 10, 20, 30, 40]  # KL mode indices (0 = tip) to plot PSDs for; titles number the modes from 1
 label_1st     = "2nd stage RL"   # legend text for the on-sky 1st stage residual curves
 label_1st_sim = "2nd stage RL"   # legend text for the sim 1st stage residual curves (followed by "(sim, <sim label>)")
 
@@ -125,26 +125,30 @@ if plot_sim:
 
 
 # ---------------------------------------------------KL mode variance---------------------------------------------------#
+def mode_number(var):
+    """x values of a per-mode curve: the mode number, from 1 (tip, index 0) so that every mode shows on the log axis"""
+    return np.arange(1, len(var) + 1)
+
 plt.figure(figsize=(19, 8))  # wider than the original (12, 8) to fit the legend on the right
 if plot_atm:
     if plot_onsky:
-        plt.plot(coefs_var_atm, color=color_atm, label=f"Atm, σ² = {coefs_var_atm_total:,.0f} nm²")
+        plt.plot(mode_number(coefs_var_atm), coefs_var_atm, color=color_atm, label=f"Atm, σ² = {coefs_var_atm_total:,.0f} nm²")
     if plot_sim:
         for sim, color in zip(simulations, shades_atm):
-            plt.plot(sim["var_atm"], ':', color=color, label=f"Atm (sim, {sim['label']}), σ² = {sim['var_atm_total']:,.0f} nm²")
+            plt.plot(mode_number(sim["var_atm"]), sim["var_atm"], ':', color=color, label=f"Atm (sim, {sim['label']}), σ² = {sim['var_atm_total']:,.0f} nm²")
 if plot_residual:
     if plot_onsky:
-        plt.plot(coefs_var_1st_stage, '--', color=color_1st_variance, lw=2.5, label=f"{label_1st}, σ² = {coefs_var_1st_stage_total:,.0f} nm²")
+        plt.plot(mode_number(coefs_var_1st_stage), coefs_var_1st_stage, '--', color=color_1st_variance, lw=2.5, label=f"{label_1st}, σ² = {coefs_var_1st_stage_total:,.0f} nm²")
     if plot_sim:
         for sim, color in zip(simulations, shades_1st_variance):
             if "var_1st" not in sim:
                 continue
-            plt.plot(sim["var_1st"], ':', color=color, lw=2.5, label=f"{label_1st_sim} (sim, {sim['label']}), σ² = {sim['var_1st_total']:,.0f} nm²")
+            plt.plot(mode_number(sim["var_1st"]), sim["var_1st"], ':', color=color, lw=2.5, label=f"{label_1st_sim} (sim, {sim['label']}), σ² = {sim['var_1st_total']:,.0f} nm²")
 
 plt.title(f"KL mode variance", fontsize=30)
 plt.yscale("log")
 plt.xscale("log")
-plt.xlabel("KL mode index", fontsize=24)
+plt.xlabel("KL mode (1 = tip)", fontsize=24)
 plt.ylabel("Temporal residual variance (nm²)", fontsize=24)
 plt.xticks(fontsize=20)
 plt.yticks(fontsize=20)
@@ -178,7 +182,7 @@ for mode in psd_modes:
                 f_atm, psd_atm, _ = tPSD_calculator(sim["modes_atm_masked"], mode, GG_diag, frequency_1st)
                 plt.plot(f_atm, psd_atm, ':', color=color, lw=2.5, label=f"atm (sim, {sim['label']})")
 
-    plt.title("Tip PSD" if mode == 0 else f"PSD KL mode {mode}", fontsize=30)
+    plt.title("Tip PSD" if mode == 0 else f"PSD KL mode {mode + 1}", fontsize=30)   # numbered from 1, as the variance plot
     plt.xlabel("frequency (Hz)", fontsize=24)
     plt.ylabel("PSD (nm² Hz⁻¹)", fontsize=24)
     plt.yscale("log")

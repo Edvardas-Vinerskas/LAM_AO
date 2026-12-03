@@ -6,6 +6,9 @@
     python po4ao_pix.py --no_integrator_skip        # policy = plain network
     python po4ao_pix.py --bench                     # PAPYRUS, through DAO (see po4ao_common/bench_dao.py)
 
+The pyramid environment of clauding/pwfs_env_test has its own script, written as the original PO4AO:
+po4ao_pix_pwfs.py.
+
 The warm-up still uses the integrator on the reconstructed residual (obs.dm): the standard pipeline keeps
 running, the networks simply read the WFS image (obs.pix) instead of its reconstruction.
 """

@@ -304,3 +304,16 @@ class ReconLoss:
         if self.inner is not None:
             return self.inner(res, action, ctx)
         return res.pow(2).mean() + ctx['penalty'] * action.pow(2).mean()
+
+
+class EnsembleDynamicsPix(nn.Module):
+    """An ensemble of pixel dynamics models, as EnsembleDynamicsFast of po4ao_models_PAPYRUS_upd.py.
+    forward(obs_hist, act_hist, cmd_hist) -> (B, n_models, C, Hp, Wp)."""
+
+    def __init__(self, make_model, n_models=5):
+        super().__init__()
+        self.n_models = n_models
+        self.models = nn.ModuleList([make_model() for _ in range(n_models)])
+
+    def forward(self, obs_hist, act_hist, cmd_hist):
+        return torch.stack([model(obs_hist, act_hist, cmd_hist) for model in self.models], dim=1)

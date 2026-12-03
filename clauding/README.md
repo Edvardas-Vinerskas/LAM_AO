@@ -7,13 +7,16 @@ document; this file says what is where and how to run it.
 | Folder | Idea | Entry point |
 | --- | --- | --- |
 | `po4ao_common/` | Shared code: agent, replay buffer, baseline networks, toy simulator, DAO bench adapter | |
-| `po4ao_pix/` | Networks read the WFS image (76 px) instead of its reconstruction on the DM grid | `po4ao_pix.py` |
+| `po4ao_pix/` | Networks read the WFS image (76 px) instead of its reconstruction on the DM grid | `po4ao_pix.py`; `po4ao_pix_pwfs.py`: the same on the OOPAO pyramid env, written as the original PO4AO, per-frame telemetry |
 | `po4ao_pol/` | Networks also see the total DM command (pseudo-open-loop information) | `po4ao_pol.py` |
 | `po4ao_pinn/` | Dynamics built on frozen flow of the pseudo-open-loop wavefront, plus a small CNN correction | `po4ao_pinn.py` |
 | `po4ao_reward/` | Alternative planning losses (log, modal log, Strehl, pessimism, smoothness...) | `po4ao_reward.py` |
+| `pwfs_env_test/` | Single-stage OOPAO environment (pyramid + interaction matrix, GPU or CPU), the original PO4AO on it, atmosphere generation and integrator runs; every frame's residual OPD is saved | `pwfs_env_test.py`, `po4ao_pwfs_env_test.py` (+ `po4ao_config_/models_/util_pwfs_env_test.py`), `pwfs_main.py`, `pwfs_telemetry.py`, `pyramid_pixels.py` (camera frame -> normalised pixels), `check_pixels.py`, `check_env.py`, `metric_plotting/pwfs_metric_plotting.py` (KL variance, tPSD, cumulative tPSD, ETF and Strehl of several runs; lessons in `metric_plotting/PLOTTING_TIPS.md`) |
 
 Each folder has the three files of the original layout: `po4ao_config_*.py`, `po4ao_models_*.py` and the run
 script. Python 3.8+, PyTorch; nothing else.
+
+Notes on how OOPAO works internally (operators, backends, pitfalls met in this repository): `OOPAO_NOTES.md`.
 
 ## Running on the toy simulator
 

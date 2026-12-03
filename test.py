@@ -12,12 +12,12 @@ if repo not in sys.path:
 
 
 
-
 # %%
-from PAPYRIIS_2stage_CNN_RL.OOPAO_PAPYRIIS_env import OOPAO_environment_PAPYRIIS
+import torch
 
+print(torch.cuda.is_available())
+print(torch.cuda.device_count())
 
-PAPYRIIS_env = OOPAO_environment_PAPYRIIS()
 
 # %%
 
