@@ -16,10 +16,13 @@ Pipeline of one measurement (src**atm*tel*dm*zwfs):
     wfs.signal                 (img_ZWFS/norma - img_ref/norma_ref) on the valid pixels
 """
 #
+import os
+os.environ.setdefault('OOPAO_BACKEND', 'auto')
 import matplotlib.pyplot as plt
 import numpy as np
 import sys
-repo = '/home/evinerskas/LAM_OOPAO'
+# project root (parent of vZWFS/) so that `import vZWFS` works when this file is run directly; OOPAO comes from pip
+repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if repo not in sys.path:
     sys.path.insert(0, repo)
 from OOPAO.Source import Source
@@ -30,10 +33,14 @@ from vZWFS.ZWFS_v2 import ZWFS
 from OOPAO.DeformableMirror import DeformableMirror
 from OOPAO.calibration.compute_KL_modal_basis import compute_KL_basis
 from OOPAO.calibration.InteractionMatrix import InteractionMatrix
+from OOPAO.runtime import array_backend
+import time
 
 
 if sys.platform == 'win32' and 'ipykernel' not in sys.modules:
     plt.switch_backend('TkAgg')
+
+print('OOPAO backend   :', os.environ['OOPAO_BACKEND'], '-> GPU' if array_backend()[1] else '-> CPU')
 
 # ------------------------------------------------------------- telescope, atmosphere, DM
 src = Source(optBand='H', magnitude=0)
@@ -116,24 +123,27 @@ print('camera noise    :', zwfs.cam.photonNoise, zwfs.cam.readoutNoise, zwfs.cam
 
 
 # ------------------------------------------------------------- 4. closed loop
-n_loop = 100
+n_loop = 1000
 loop_gain = 0.4
 residual = np.zeros(n_loop)
 dm.coefs = 0
 
-
+a = time.perf_counter()
 for k in range(n_loop):
     atm.update()
     src**atm*tel*dm*zwfs                                     
     residual[k] = np.std(src.OPD[tel.pupil == 1])*1e9        
     dm.coefs = dm.coefs - loop_gain*reconstructor@zwfs.signal
     strehl = np.exp(-np.var(tel.src.phase[np.where(tel.pupil == 1)]))
-    print(strehl)
+    if k%100 == 0:
+        print(strehl)
+
+print(f"time for loop: {time.perf_counter() - a}")
 
 print(f'residual: {residual[0]:.0f} nm (first frame) -> {residual[-10:].mean():.0f} nm (last 10 frames)')
 print('raw frame type  :', zwfs.cam.frame.dtype, '| max', zwfs.cam.frame.max(),
       '' if cam_param['quantization'] is None else f"ADU of {2**cam_param['quantization']-1}")
-
+errr
 # -------------------------------------------------------------
 raw_frames   = zwfs.cam.frame                      # raw camera output (integers if cam.bits is 8/16/32/64)
 frames       = zwfs.frame_dark_subtracted      # float, dark subtracted
