@@ -12,6 +12,11 @@ if repo not in sys.path:
 
 
 
+# %%
+import OOPAO
+from OOPAO.Telescope import Telescope
+
+tel = Telescope()
 
 # %%
 from PAPYRIIS_2stage_CNN_RL.OOPAO_PAPYRIIS_env import OOPAO_environment_PAPYRIIS

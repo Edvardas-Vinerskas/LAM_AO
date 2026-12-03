@@ -15,6 +15,8 @@ OOPAO_metric_plotting_bench_telemetry ADAPTED for the grd_matlab server
 
 import os
 import re
+import sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # LAM_AO root, so `functions`, OOPAO, PAPYRIIS_2stage_CNN_RL import
 import numpy as np
 import matplotlib
 matplotlib.use('Agg')  # non-interactive backend: figures are saved to disk instead of shown
@@ -22,11 +24,21 @@ import matplotlib.pyplot as plt
 from scipy.integrate import cumulative_trapezoid
 from functions import *
 
-save_dir = 'PAPYRIIS_2stage_CNN_RL/2026-09-23/PAPYRIIS_arcturus_v2_15000/RL_0/figures_metric'   # folder where all figures are saved
-save_dpi = 200
+save_dir = 'PAPYRIIS_2stage_CNN_RL/2026-09-23/PAPYRIIS_arcturus_v2_15000/RL_5/best_fit'   # folder where all figures are saved
+save_dpi = 300
 os.makedirs(save_dir, exist_ok=True)
-plt.rcParams['figure.figsize'] = (19, 8)  # wide default for every plt.figure(); legends go outside the axes on the right
+plt.rcParams['figure.figsize'] = (12, 8)  # default size for every plt.figure()
 _fig_counter = 0
+
+def legend_sim_last(**kwargs):
+    """Legend inside the axes with all simulation entries (label containing 'sim') at the bottom.
+    When both on-sky and sim curves are present it uses two columns: on-sky left, sim right."""
+    ax = plt.gca()
+    handles, labels = ax.get_legend_handles_labels()
+    order = sorted(range(len(labels)), key=lambda i: 'sim' in labels[i])   # stable: keeps plotting order within each group
+    n_sim = sum('sim' in l for l in labels)
+    kwargs.setdefault('ncol', 2 if 0 < n_sim < len(labels) else 1)
+    ax.legend([handles[i] for i in order], [labels[i] for i in order], **kwargs)
 
 def save_all_figures():
     """Save every open figure to save_dir (named by index + axes title), then close them.
@@ -55,7 +67,7 @@ plot_timeseries      = False
 plot_tPSD            = True
 plot_onsky = True   # plot on-sky results (solid/dashed lines)
 plot_sim   = True   # plot simulation results (dotted lines)
-CL_gain_pyr = 0.7
+CL_gain_pyr = 0.5
 frequency_1st = 400 #should be the same as 2nd if you are using CL1OL2 with 2nd stage looking at the 1st stage residuals
 frequency_2nd = 400
 frequency_atm = 200
@@ -66,10 +78,13 @@ label_linear = "linear"
 label_RL_sim  = "RL (sim)"
 label_int_sim = "int (sim)"
 
-KL_frames_RL    = [1, -1]   # [start, end] indices for RL timeseries window
-KL_frames_int   = [1, -1]   # [start, end] indices for integrator timeseries window
-KL_frames_ideal = [1, -1]   # [start, end] indices for ideal timeseries window
+KL_frames_RL    = [-30000, -1]   # [start, end] indices for RL timeseries window
+KL_frames_int   = [-30000, -1]   # [start, end] indices for integrator timeseries window
+KL_frames_ideal = [-30000, -1]   # [start, end] indices for ideal timeseries window
 #modes for PSDs
+kl_plot_max_mode = 96   # above ~50 modes the projected 2nd-stage residuals collapse (outside what the 2nd stage can represent), so they are not plotted
+x_kl = np.arange(0, kl_plot_max_mode)   # KL mode number starting at 1, so mode 0 (tip) is visible on the log x-axis
+
 psd_modes = [0, 3, 12, 30, 40]   # KL mode indices to plot PSDs for
 mode_1, mode_2, mode_3, mode_4, mode_5 = psd_modes
 
@@ -86,13 +101,19 @@ int_telemetry_2nd   = np.load(f'{loaddir}/2026-04-16T01_23_42_telemetry_2nd_data
 CL1st_OL_2nd        = np.load(f'{loaddir}/2026-04-16T01_27_23_telemetry_2nd_data_CL1OL2_noCRED2.npy', allow_pickle = True)
 
 
-loaddir_sim_2nd = "PAPYRIIS_2stage_CNN_RL/2026-09-23/PAPYRIIS_arcturus_v2_15000"
+
 loaddir_sim_1st = "PAPYRIIS_2stage_CNN_RL/2026-09-23/PAPYRIIS_arcturus_v2_15000"
-RL_telemetry_2nd_sim    = np.load(f"{loaddir_sim_2nd}/RL_0/results_2nd_stage_r0_0.070_V0_3.002_L0_30.000_tboil_0.000_multi_layer.npz")
+RL_telemetry_2nd_sim    = np.load(f"{loaddir_sim_1st}/RL_5/results_2nd_stage_r0_0.070_V0_3.002_L0_30.000_tboil_5.000_multi_layer.npz")
 RL_telemetry_1st_sim    = np.load(f"{loaddir_sim_1st}/first_stage_gain_05/results_1st_stage_r0_0.070_V0_3.002_L0_30.000_tboil_5.000_multi_layer.npz")
 int_telemetry_2nd_sim   = np.load(f"{loaddir_sim_1st}/second_stage_gain_01/results_2nd_stage_pythint_r0_0.070_V0_3.002_L0_30.000_tboil_5.000_multi_layer.npz")
-CL1st_OL_2nd_sim        = np.load(f"{loaddir_sim_1st}/first_stage_gain_05/results_2nd_stage_CL1OL2_r0_0.070_V0_3.002_L0_30.000_tboil_5.000_multi_layer.npz")
+CL1st_OL_2nd_sim        = np.load(f"{loaddir_sim_1st}/second_stage_gain_0/results_2nd_stage_CL1OL2_r0_0.070_V0_3.002_L0_30.000_tboil_5.000_multi_layer.npz")
 
+
+# fatmoss
+# RL_telemetry_2nd_sim    = np.load(f"{loaddir_sim_1st}/RL_400/results_2nd_stage_r0_0.070_V0_3.002_L0_30.000_tboil_400.000_multi_layer.npz")
+# RL_telemetry_1st_sim    = np.load(f"{loaddir_sim_1st}/first_stage_gain_05_fatmoss/results_1st_stage_r0_0.070_V0_3.002_L0_30.000_tboil_400.000_multi_layer.npz")
+# int_telemetry_2nd_sim   = np.load(f"{loaddir_sim_1st}/second_stage_gain_01_fatmoss/results_2nd_stage_pythint_r0_0.070_V0_3.002_L0_30.000_tboil_400.000_multi_layer.npz")
+# CL1st_OL_2nd_sim        = np.load(f"{loaddir_sim_1st}/second_stage_gain_0_fatmoss/results_2nd_stage_CL1OL2_r0_0.070_V0_3.002_L0_30.000_tboil_400.000_multi_layer.npz")
 
 
 #TODO the simulation results are not the same
@@ -218,7 +239,7 @@ GG = mode_covariance(M2P_1st * 1e9)   # full covariance: KL_variance_calculator 
 GG_diag = np.diag(GG)                 # diagonal only: tPSD_calculator
 
 if RL:
-    coefs_var_1st_stage_masked_RL, modes_1st_stage_RL_masked, coefs_var_1st_stage_masked_RL_total = KL_variance_calculator(modes_1st_stage_RL, GG, KL_frames_RL)
+    coefs_var_1st_stage_masked_RL, modes_1st_stage_RL_masked, coefs_var_1st_stage_masked_RL_total = KL_variance_calculator(modes_1st_stage_RL, GG, KL_frames_int)
     coefs_var_2nd_stage_masked_RL, modes_2nd_stage_RL_masked, coefs_var_2nd_stage_masked_RL_total = KL_variance_calculator(modes_2nd_stage_RL, GG, KL_frames_RL)
 
 if integrator:
@@ -233,7 +254,7 @@ if ideal:
 coefs_var_atm, _, coefs_var_atm_total = KL_variance_calculator(modes_atm, GG, KL_frames_int)
 
 if RL and plot_sim:
-    coefs_var_1st_stage_masked_RL_sim, modes_1st_stage_RL_sim_masked, coefs_var_1st_stage_masked_RL_sim_total = KL_variance_calculator(modes_1st_stage_RL_sim, GG, KL_frames_RL)
+    coefs_var_1st_stage_masked_RL_sim, modes_1st_stage_RL_sim_masked, coefs_var_1st_stage_masked_RL_sim_total = KL_variance_calculator(modes_1st_stage_RL_sim, GG, KL_frames_int)
     coefs_var_2nd_stage_masked_RL_sim, modes_2nd_stage_RL_sim_masked, coefs_var_2nd_stage_masked_RL_sim_total = KL_variance_calculator(modes_2nd_stage_RL_sim, GG, KL_frames_RL)
 
 if integrator and plot_sim:
@@ -242,39 +263,33 @@ if integrator and plot_sim:
 if plot_sim and RL:
     coefs_var_atm_sim, _, coefs_var_atm_sim_total = KL_variance_calculator(modes_atm_sim, GG, KL_frames_int)
 
-
-plt.figure(figsize=(19, 8))
+plt.figure(figsize=(12, 8))
+# on-sky curves first, simulation curves last, so all (sim) entries sit at the bottom of the legend
 if plot_onsky:
-    plt.plot(coefs_var_atm, color="black", label=f"Atm, σ² = {coefs_var_atm_total:,.0f} nm²")
-if plot_sim and RL:
-    plt.plot(coefs_var_atm_sim, ':', color="black", label=f"Atm (sim), σ² = {coefs_var_atm_sim_total:,.0f} nm²")
-if RL:
-    if plot_onsky:
+    plt.plot(x_kl, coefs_var_atm[:kl_plot_max_mode], color="black", label="Atm")
+    if RL:
         var_1st = np.sum(coefs_var_1st_stage_masked_RL[:70])
-        plt.plot(coefs_var_1st_stage_masked_RL, '--', color="cornflowerblue", lw=2.5, label=f"1st stage (integrator), σ² = {coefs_var_1st_stage_masked_RL_total:,.0f} nm²")
-
-
-# var_linear = np.sum(coefs_var_2nd_stage_masked_linear[:70])
-# plt.plot(coefs_var_2nd_stage_masked_linear, color="blue", lw=2.5, label=f"2nd stage ({label_linear})")
-if integrator:
-    if plot_onsky:
+        plt.plot(x_kl, coefs_var_1st_stage_masked_RL[:kl_plot_max_mode], '--', color="cornflowerblue", lw=2.5, label="1st stage (integrator)")
+    # var_linear = np.sum(coefs_var_2nd_stage_masked_linear[:70])
+    # plt.plot(coefs_var_2nd_stage_masked_linear, color="blue", lw=2.5, label=f"2nd stage ({label_linear})")
+    if integrator:
         var_int = np.sum(coefs_var_2nd_stage_masked_int[:70])
-        plt.plot(coefs_var_2nd_stage_masked_int, color="indianred", lw=2.5, label=f"2nd stage ({label_int}), σ² = {coefs_var_2nd_stage_masked_int_total:,.0f} nm²")
-    if plot_sim:
-        plt.plot(coefs_var_2nd_stage_masked_int_sim, ':', color="indianred", lw=2.5, label=f"2nd stage ({label_int_sim}), σ² = {coefs_var_2nd_stage_masked_int_sim_total:,.0f} nm²")
-
-
-if RL:
-    if plot_onsky:
+        plt.plot(x_kl, coefs_var_2nd_stage_masked_int[:kl_plot_max_mode], color="indianred", lw=2.5, label="2nd stage (CNN + integrator)")
+    if RL:
         var_RL  = np.sum(coefs_var_2nd_stage_masked_RL[:70])
-        plt.plot(coefs_var_2nd_stage_masked_RL, color="red", lw=2.5, label=f"2nd stage ({label_RL}), σ² = {coefs_var_2nd_stage_masked_RL_total:,.0f} nm²")
-    if plot_sim:
-        plt.plot(coefs_var_1st_stage_masked_RL_sim, ':', color="cornflowerblue", lw=2.5, label=f"1st stage ({label_int_sim}), σ² = {coefs_var_1st_stage_masked_RL_sim_total:,.0f} nm²")
-        plt.plot(coefs_var_2nd_stage_masked_RL_sim, ':', color="red", lw=2.5, label=f"2nd stage ({label_RL_sim}), σ² = {coefs_var_2nd_stage_masked_RL_sim_total:,.0f} nm²")
-
+        plt.plot(x_kl, coefs_var_2nd_stage_masked_RL[:kl_plot_max_mode], color="red", lw=2.5, label="2nd stage (CNN + PO4AO)")
 if ideal:
     var_ideal = np.sum(coefs_var_2nd_stage_masked_ideal[:70])
-    plt.plot(coefs_var_2nd_stage_masked_ideal, color="green", lw=2.5, label=f"2nd stage ({label_ideal}), σ² = {coefs_var_2nd_stage_masked_ideal_total:,.0f} nm²")
+    plt.plot(x_kl, coefs_var_2nd_stage_masked_ideal[:kl_plot_max_mode], color="green", lw=2.5, label=f"2nd stage ({label_ideal})")
+
+if plot_sim:
+    if RL:
+        plt.plot(x_kl, coefs_var_atm_sim[:kl_plot_max_mode], ':', color="black", label="Atm (sim)")
+        plt.plot(x_kl, coefs_var_1st_stage_masked_RL_sim[:kl_plot_max_mode], ':', color="cornflowerblue", lw=2.5, label="1st stage (integrator, sim)")
+    if integrator:
+        plt.plot(x_kl, coefs_var_2nd_stage_masked_int_sim[:kl_plot_max_mode], ':', color="indianred", lw=2.5, label="2nd stage (CNN + integrator, sim)")
+    if RL:
+        plt.plot(x_kl, coefs_var_2nd_stage_masked_RL_sim[:kl_plot_max_mode], ':', color="red", lw=2.5, label="2nd stage (CNN + PO4AO, sim)")
 
 # if RL and plot_onsky:
 #     ratio = var_linear / var_RL
@@ -299,7 +314,7 @@ plt.xticks(fontsize=20)
 plt.yticks(fontsize=20)
 plt.grid(True, which='both', alpha=0.5)
 plt.minorticks_on()
-plt.legend(fontsize=16, loc='upper left', bbox_to_anchor=(1.01, 1))
+plt.legend(fontsize=16, loc='lower left', ncol=2)   # left column: on-sky, right column: simulation
 plt.tight_layout()
 # plt.savefig(f'{loaddir}/KL_mode_variance.png', dpi=300, bbox_inches='tight')
 
@@ -433,143 +448,143 @@ if plot_timeseries:
     plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(time_plot_RL, residual_mode_1_curve_1st_RL_full, color="indianred", label=f"mode_{mode_1}_1st_stage_{label_RL}")
-            plt.plot(time_plot_RL, residual_mode_1_curve_2nd_RL_full, color="red", label=f"mode_{mode_1}_2nd_stage_{label_RL}")
+            plt.plot(time_plot_RL, residual_mode_1_curve_1st_RL_full, color="indianred", label="1st stage (integrator)")
+            plt.plot(time_plot_RL, residual_mode_1_curve_2nd_RL_full, color="red", label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(time_plot_RL_sim, residual_mode_1_curve_1st_RL_sim_full, ':', color="indianred", label=f"mode_{mode_1}_1st_stage_{label_int_sim}")
-            plt.plot(time_plot_RL_sim, residual_mode_1_curve_2nd_RL_sim_full, ':', color="red", label=f"mode_{mode_1}_2nd_stage_{label_RL_sim}")
+            plt.plot(time_plot_RL_sim, residual_mode_1_curve_1st_RL_sim_full, ':', color="indianred", label="1st stage (integrator, sim)")
+            plt.plot(time_plot_RL_sim, residual_mode_1_curve_2nd_RL_sim_full, ':', color="red", label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(time_plot_int, residual_mode_1_curve_2nd_int_full, color="blue", label=f"mode_{mode_1}_2nd_stage_{label_int}")
+            plt.plot(time_plot_int, residual_mode_1_curve_2nd_int_full, color="blue", label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(time_plot_int_sim, residual_mode_1_curve_2nd_int_sim_full, ':', color="blue", label=f"mode_{mode_1}_2nd_stage_{label_int_sim}")
+            plt.plot(time_plot_int_sim, residual_mode_1_curve_2nd_int_sim_full, ':', color="blue", label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(time_plot_ideal, residual_mode_1_curve_1st_ideal_full, label=f"mode_{mode_1}_1st_stage_{label_ideal}")
-        plt.plot(time_plot_ideal, residual_mode_1_curve_2nd_ideal_full, label=f"mode_{mode_1}_2nd_stage_{label_ideal}")
+        plt.plot(time_plot_ideal, residual_mode_1_curve_1st_ideal_full, label=f"1st stage ({label_ideal})")
+        plt.plot(time_plot_ideal, residual_mode_1_curve_2nd_ideal_full, label=f"2nd stage ({label_ideal})")
     plt.title(f"residual/atm timeseries mode_{mode_1}, gain {CL_gain_pyr}")
     plt.xlabel("time (s)")
     plt.grid(True, alpha=0.5)
     plt.minorticks_on()
-    plt.legend(loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(loc='upper right')
     plt.ylabel(f"residual mode_{mode_1}")
 
 
     plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(time_plot_RL, residual_mode_2_curve_1st_RL_full, color="indianred", label=f"mode_{mode_2}_1st_stage_{label_RL}")
-            plt.plot(time_plot_RL, residual_mode_2_curve_2nd_RL_full, color="red", label=f"mode_{mode_2}_2nd_stage_{label_RL}")
+            plt.plot(time_plot_RL, residual_mode_2_curve_1st_RL_full, color="indianred", label="1st stage (integrator)")
+            plt.plot(time_plot_RL, residual_mode_2_curve_2nd_RL_full, color="red", label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(time_plot_RL_sim, residual_mode_2_curve_1st_RL_sim_full, ':', color="indianred", label=f"mode_{mode_2}_1st_stage_{label_int_sim}")
-            plt.plot(time_plot_RL_sim, residual_mode_2_curve_2nd_RL_sim_full, ':', color="red", label=f"mode_{mode_2}_2nd_stage_{label_RL_sim}")
+            plt.plot(time_plot_RL_sim, residual_mode_2_curve_1st_RL_sim_full, ':', color="indianred", label="1st stage (integrator, sim)")
+            plt.plot(time_plot_RL_sim, residual_mode_2_curve_2nd_RL_sim_full, ':', color="red", label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(time_plot_int, residual_mode_2_curve_2nd_int_full, color="blue", label=f"mode_{mode_2}_2nd_stage_{label_int}")
+            plt.plot(time_plot_int, residual_mode_2_curve_2nd_int_full, color="blue", label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(time_plot_int_sim, residual_mode_2_curve_2nd_int_sim_full, ':', color="blue", label=f"mode_{mode_2}_2nd_stage_{label_int_sim}")
+            plt.plot(time_plot_int_sim, residual_mode_2_curve_2nd_int_sim_full, ':', color="blue", label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(time_plot_ideal, residual_mode_2_curve_1st_ideal_full, label=f"mode_{mode_2}_1st_stage_{label_ideal}")
-        plt.plot(time_plot_ideal, residual_mode_2_curve_2nd_ideal_full, label=f"mode_{mode_2}_2nd_stage_{label_ideal}")
+        plt.plot(time_plot_ideal, residual_mode_2_curve_1st_ideal_full, label=f"1st stage ({label_ideal})")
+        plt.plot(time_plot_ideal, residual_mode_2_curve_2nd_ideal_full, label=f"2nd stage ({label_ideal})")
     plt.title(f"residual/atm timeseries mode_{mode_2}, gain {CL_gain_pyr}")
     plt.xlabel("time (s)")
     plt.grid(True, alpha=0.5)
     plt.minorticks_on()
-    plt.legend(loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(loc='upper right')
     plt.ylabel(f"residual mode_{mode_2}")
 
 
     plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(time_plot_RL, residual_mode_3_curve_1st_RL_full, color="indianred", label=f"mode_{mode_3}_1st_stage_{label_RL}")
-            plt.plot(time_plot_RL, residual_mode_3_curve_2nd_RL_full, color="red", label=f"mode_{mode_3}_2nd_stage_{label_RL}")
+            plt.plot(time_plot_RL, residual_mode_3_curve_1st_RL_full, color="indianred", label="1st stage (integrator)")
+            plt.plot(time_plot_RL, residual_mode_3_curve_2nd_RL_full, color="red", label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(time_plot_RL_sim, residual_mode_3_curve_1st_RL_sim_full, ':', color="indianred", label=f"mode_{mode_3}_1st_stage_{label_int_sim}")
-            plt.plot(time_plot_RL_sim, residual_mode_3_curve_2nd_RL_sim_full, ':', color="red", label=f"mode_{mode_3}_2nd_stage_{label_RL_sim}")
+            plt.plot(time_plot_RL_sim, residual_mode_3_curve_1st_RL_sim_full, ':', color="indianred", label="1st stage (integrator, sim)")
+            plt.plot(time_plot_RL_sim, residual_mode_3_curve_2nd_RL_sim_full, ':', color="red", label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(time_plot_int, residual_mode_3_curve_2nd_int_full, color="blue", label=f"mode_{mode_3}_2nd_stage_{label_int}")
+            plt.plot(time_plot_int, residual_mode_3_curve_2nd_int_full, color="blue", label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(time_plot_int_sim, residual_mode_3_curve_2nd_int_sim_full, ':', color="blue", label=f"mode_{mode_3}_2nd_stage_{label_int_sim}")
+            plt.plot(time_plot_int_sim, residual_mode_3_curve_2nd_int_sim_full, ':', color="blue", label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(time_plot_ideal, residual_mode_3_curve_1st_ideal_full, label=f"mode_{mode_3}_1st_stage__{label_ideal}")
-        plt.plot(time_plot_ideal, residual_mode_3_curve_2nd_ideal_full, label=f"mode_{mode_3}_2nd_stage_{label_ideal}")
+        plt.plot(time_plot_ideal, residual_mode_3_curve_1st_ideal_full, label=f"1st stage ({label_ideal})")
+        plt.plot(time_plot_ideal, residual_mode_3_curve_2nd_ideal_full, label=f"2nd stage ({label_ideal})")
     plt.title(f"residual/atm timeseries mode_{mode_3}, gain {CL_gain_pyr}")
     plt.xlabel("time (s)")
     plt.grid(True, alpha=0.5)
     plt.minorticks_on()
-    plt.legend(loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(loc='upper right')
     plt.ylabel(f"residual mode_{mode_3}")
 
 
     plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(time_plot_RL, residual_mode_4_curve_1st_RL_full, color="indianred", label=f"mode_{mode_4}_1st_stage_{label_RL}")
-            plt.plot(time_plot_RL, residual_mode_4_curve_2nd_RL_full, color="red", label=f"mode__{mode_4}_2nd_stage_{label_RL}")
+            plt.plot(time_plot_RL, residual_mode_4_curve_1st_RL_full, color="indianred", label="1st stage (integrator)")
+            plt.plot(time_plot_RL, residual_mode_4_curve_2nd_RL_full, color="red", label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(time_plot_RL_sim, residual_mode_4_curve_1st_RL_sim_full, ':', color="indianred", label=f"mode_{mode_4}_1st_stage_{label_int_sim}")
-            plt.plot(time_plot_RL_sim, residual_mode_4_curve_2nd_RL_sim_full, ':', color="red", label=f"mode_{mode_4}_2nd_stage_{label_RL_sim}")
+            plt.plot(time_plot_RL_sim, residual_mode_4_curve_1st_RL_sim_full, ':', color="indianred", label="1st stage (integrator, sim)")
+            plt.plot(time_plot_RL_sim, residual_mode_4_curve_2nd_RL_sim_full, ':', color="red", label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(time_plot_int, residual_mode_4_curve_2nd_int_full, color="blue", label=f"mode_{mode_4}_2nd_stage_{label_int}")
+            plt.plot(time_plot_int, residual_mode_4_curve_2nd_int_full, color="blue", label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(time_plot_int_sim, residual_mode_4_curve_2nd_int_sim_full, ':', color="blue", label=f"mode_{mode_4}_2nd_stage_{label_int_sim}")
+            plt.plot(time_plot_int_sim, residual_mode_4_curve_2nd_int_sim_full, ':', color="blue", label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(time_plot_ideal, residual_mode_4_curve_1st_ideal_full, label=f"mode_{mode_4}_1st_stage_{label_ideal}")
-        plt.plot(time_plot_ideal, residual_mode_4_curve_2nd_ideal_full, label=f"mode_{mode_4}_2nd_stage_{label_ideal}")
+        plt.plot(time_plot_ideal, residual_mode_4_curve_1st_ideal_full, label=f"1st stage ({label_ideal})")
+        plt.plot(time_plot_ideal, residual_mode_4_curve_2nd_ideal_full, label=f"2nd stage ({label_ideal})")
     plt.title(f"residual/atm timeseries mode_{mode_4}, gain {CL_gain_pyr}")
     plt.xlabel("time (s)")
     plt.grid(True, alpha=0.5)
     plt.minorticks_on()
-    plt.legend(loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(loc='upper right')
     plt.ylabel(f"residual mode_{mode_4}")
 
 
     plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(time_plot_RL, residual_mode_5_curve_1st_RL_full, color="indianred", label=f"mode_{mode_5}_1st_stage_{label_RL}")
-            plt.plot(time_plot_RL, residual_mode_5_curve_2nd_RL_full, color="red", label=f"mode_{mode_5}_2nd_stage_{label_RL}")
+            plt.plot(time_plot_RL, residual_mode_5_curve_1st_RL_full, color="indianred", label="1st stage (integrator)")
+            plt.plot(time_plot_RL, residual_mode_5_curve_2nd_RL_full, color="red", label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(time_plot_RL_sim, residual_mode_5_curve_1st_RL_sim_full, ':', color="indianred", label=f"mode_{mode_5}_1st_stage_{label_int_sim}")
-            plt.plot(time_plot_RL_sim, residual_mode_5_curve_2nd_RL_sim_full, ':', color="red", label=f"mode_{mode_5}_2nd_stage_{label_RL_sim}")
+            plt.plot(time_plot_RL_sim, residual_mode_5_curve_1st_RL_sim_full, ':', color="indianred", label="1st stage (integrator, sim)")
+            plt.plot(time_plot_RL_sim, residual_mode_5_curve_2nd_RL_sim_full, ':', color="red", label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(time_plot_int, residual_mode_5_curve_2nd_int_full, color="blue", label=f"mode_{mode_5}_2nd_stage_{label_int}")
+            plt.plot(time_plot_int, residual_mode_5_curve_2nd_int_full, color="blue", label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(time_plot_int_sim, residual_mode_5_curve_2nd_int_sim_full, ':', color="blue", label=f"mode_{mode_5}_2nd_stage_{label_int_sim}")
+            plt.plot(time_plot_int_sim, residual_mode_5_curve_2nd_int_sim_full, ':', color="blue", label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(time_plot_ideal, residual_mode_5_curve_1st_ideal_full, label=f"mode_{mode_5}_1st_stage_{label_ideal}")
-        plt.plot(time_plot_ideal, residual_mode_5_curve_2nd_ideal_full, label=f"mode_{mode_5}_2nd_stage_{label_ideal}")
+        plt.plot(time_plot_ideal, residual_mode_5_curve_1st_ideal_full, label=f"1st stage ({label_ideal})")
+        plt.plot(time_plot_ideal, residual_mode_5_curve_2nd_ideal_full, label=f"2nd stage ({label_ideal})")
     plt.title(f"residual/atm timeseries mode_{mode_5}, gain {CL_gain_pyr}")
     plt.xlabel("time (s)")
     plt.grid(True, alpha=0.5)
     plt.minorticks_on()
-    plt.legend(loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(loc='upper right')
     plt.ylabel(f"residual mode_{mode_5}")
 
 
 if plot_tPSD:
-    plt.figure(figsize=(19, 8))
+    plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_1_freq_t_1st_RL, PSD_residual_mode_1_1st_RL, '--', color="indianred", lw=2.5, label=f"1st stage integrator")
-            plt.plot(PSD_residual_mode_1_freq_t_2nd_RL, PSD_residual_mode_1_2nd_RL, color="red", lw=2.5, label=f"2nd stage CNN + PO4AO")
+            plt.plot(PSD_residual_mode_1_freq_t_1st_RL, PSD_residual_mode_1_1st_RL, '--', color="indianred", lw=2.5, label="1st stage (integrator)")
+            plt.plot(PSD_residual_mode_1_freq_t_2nd_RL, PSD_residual_mode_1_2nd_RL, color="red", lw=2.5, label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_1_freq_t_1st_RL_sim, PSD_residual_mode_1_1st_RL_sim, ':', color="indianred", lw=2.5, label=f"PSD_mode_{mode_1}_1st_int ({label_int_sim})")
-            plt.plot(PSD_residual_mode_1_freq_t_2nd_RL_sim, PSD_residual_mode_1_2nd_RL_sim, ':', color="red", lw=2.5, label=f"PSD_mode_{mode_1}_2nd_{label_RL_sim}")
+            plt.plot(PSD_residual_mode_1_freq_t_1st_RL_sim, PSD_residual_mode_1_1st_RL_sim, ':', color="indianred", lw=2.5, label="1st stage (integrator, sim)")
+            plt.plot(PSD_residual_mode_1_freq_t_2nd_RL_sim, PSD_residual_mode_1_2nd_RL_sim, ':', color="red", lw=2.5, label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_1_freq_t_2nd_int, PSD_residual_mode_1_2nd_int, color="blue", lw=2.5, label=f"2nd stage CNN + integrator")
+            plt.plot(PSD_residual_mode_1_freq_t_2nd_int, PSD_residual_mode_1_2nd_int, color="blue", lw=2.5, label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_1_freq_t_2nd_int_sim, PSD_residual_mode_1_2nd_int_sim, ':', color="blue", lw=2.5, label=f"PSD_mode_{mode_1}_2nd_{label_int_sim}")
+            plt.plot(PSD_residual_mode_1_freq_t_2nd_int_sim, PSD_residual_mode_1_2nd_int_sim, ':', color="blue", lw=2.5, label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(PSD_residual_mode_1_freq_t_2nd_ideal, PSD_residual_mode_1_2nd_ideal, lw=2.5, label=f"PSD_mode_{mode_1}_2nd_{label_ideal}")
+        plt.plot(PSD_residual_mode_1_freq_t_2nd_ideal, PSD_residual_mode_1_2nd_ideal, lw=2.5, label=f"2nd stage ({label_ideal})")
     if plot_onsky:
-        plt.plot(PSD_atm_mode_1_freq_t, PSD_atm_mode_1, lw=2.5, color="black", label=f"atm")
+        plt.plot(PSD_atm_mode_1_freq_t, PSD_atm_mode_1, lw=2.5, color="black", label="Atm")
     if plot_sim and RL:
-        plt.plot(PSD_atm_mode_1_freq_t_sim, PSD_atm_mode_1_sim, ':', color="black", lw=2.5, label=f"atm_PSD_mode_{mode_1} (sim)")
+        plt.plot(PSD_atm_mode_1_freq_t_sim, PSD_atm_mode_1_sim, ':', color="black", lw=2.5, label="Atm (sim)")
     plt.title(f"residual PSD mode_{mode_1}, gain {CL_gain_pyr}")
     plt.title(f"Tip PSD", fontsize = 30)
     plt.xlabel("frequency (Hz)", fontsize=24)
@@ -579,7 +594,7 @@ if plot_tPSD:
     plt.yticks(fontsize=20)
     plt.grid(True, which='both', alpha=0.5)
     plt.minorticks_on()
-    plt.legend(fontsize=16, loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(fontsize=16, loc='lower left')
     plt.ylabel("PSD (nm² Hz⁻¹)", fontsize=24)
     # plt.savefig(f'{loaddir}/tip_tPSD.png', dpi=300, bbox_inches='tight')
 
@@ -587,116 +602,116 @@ if plot_tPSD:
     plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_2_freq_t_1st_RL, PSD_residual_mode_2_1st_RL, '--', color="indianred", label=f"PSD_mode_{mode_2}_1st_int")
-            plt.plot(PSD_residual_mode_2_freq_t_2nd_RL, PSD_residual_mode_2_2nd_RL, color="red", label=f"PSD_mode_{mode_2}_2nd_{label_RL}")
+            plt.plot(PSD_residual_mode_2_freq_t_1st_RL, PSD_residual_mode_2_1st_RL, '--', color="indianred", label="1st stage (integrator)")
+            plt.plot(PSD_residual_mode_2_freq_t_2nd_RL, PSD_residual_mode_2_2nd_RL, color="red", label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_2_freq_t_1st_RL_sim, PSD_residual_mode_2_1st_RL_sim, ':', color="indianred", label=f"PSD_mode_{mode_2}_1st_int ({label_int_sim})")
-            plt.plot(PSD_residual_mode_2_freq_t_2nd_RL_sim, PSD_residual_mode_2_2nd_RL_sim, ':', color="red", label=f"PSD_mode_{mode_2}_2nd_{label_RL_sim}")
+            plt.plot(PSD_residual_mode_2_freq_t_1st_RL_sim, PSD_residual_mode_2_1st_RL_sim, ':', color="indianred", label="1st stage (integrator, sim)")
+            plt.plot(PSD_residual_mode_2_freq_t_2nd_RL_sim, PSD_residual_mode_2_2nd_RL_sim, ':', color="red", label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_2_freq_t_2nd_int, PSD_residual_mode_2_2nd_int, color="blue", label=f"PSD_mode_{mode_2}_2nd_{label_int}")
+            plt.plot(PSD_residual_mode_2_freq_t_2nd_int, PSD_residual_mode_2_2nd_int, color="blue", label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_2_freq_t_2nd_int_sim, PSD_residual_mode_2_2nd_int_sim, ':', color="blue", label=f"PSD_mode_{mode_2}_2nd_{label_int_sim}")
+            plt.plot(PSD_residual_mode_2_freq_t_2nd_int_sim, PSD_residual_mode_2_2nd_int_sim, ':', color="blue", label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(PSD_residual_mode_2_freq_t_2nd_ideal, PSD_residual_mode_2_2nd_ideal, label=f"PSD_mode_{mode_2}_2nd_{label_ideal}")
+        plt.plot(PSD_residual_mode_2_freq_t_2nd_ideal, PSD_residual_mode_2_2nd_ideal, label=f"2nd stage ({label_ideal})")
     if plot_onsky:
-        plt.plot(PSD_atm_mode_2_freq_t, PSD_atm_mode_2, color="black", label=f"atm_PSD_mode_{mode_2}")
+        plt.plot(PSD_atm_mode_2_freq_t, PSD_atm_mode_2, color="black", label="Atm")
     if plot_sim and RL:
-        plt.plot(PSD_atm_mode_2_freq_t_sim, PSD_atm_mode_2_sim, ':', color="black", label=f"atm_PSD_mode_{mode_2} (sim)")
+        plt.plot(PSD_atm_mode_2_freq_t_sim, PSD_atm_mode_2_sim, ':', color="black", label="Atm (sim)")
     plt.title(f"residual PSD mode_{mode_2}, gain {CL_gain_pyr}")
     plt.xlabel("frequency (Hz)")
     plt.yscale("log")
     plt.xscale("log")
     plt.grid(True, which='both', alpha=0.5)
     plt.minorticks_on()
-    plt.legend(loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(loc='lower left')
     plt.ylabel("PSD (nm² Hz⁻¹)")
 
 
     plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_3_freq_t_1st_RL, PSD_residual_mode_3_1st_RL, '--', color="indianred", label=f"PSD_mode_{mode_3}_1st_int")
-            plt.plot(PSD_residual_mode_3_freq_t_2nd_RL, PSD_residual_mode_3_2nd_RL, color="red", label=f"PSD_mode_{mode_3}_2nd_{label_RL}")
+            plt.plot(PSD_residual_mode_3_freq_t_1st_RL, PSD_residual_mode_3_1st_RL, '--', color="indianred", label="1st stage (integrator)")
+            plt.plot(PSD_residual_mode_3_freq_t_2nd_RL, PSD_residual_mode_3_2nd_RL, color="red", label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_3_freq_t_1st_RL_sim, PSD_residual_mode_3_1st_RL_sim, ':', color="indianred", label=f"PSD_mode_{mode_3}_1st_int ({label_int_sim})")
-            plt.plot(PSD_residual_mode_3_freq_t_2nd_RL_sim, PSD_residual_mode_3_2nd_RL_sim, ':', color="red", label=f"PSD_mode_{mode_3}_2nd_{label_RL_sim}")
+            plt.plot(PSD_residual_mode_3_freq_t_1st_RL_sim, PSD_residual_mode_3_1st_RL_sim, ':', color="indianred", label="1st stage (integrator, sim)")
+            plt.plot(PSD_residual_mode_3_freq_t_2nd_RL_sim, PSD_residual_mode_3_2nd_RL_sim, ':', color="red", label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_3_freq_t_2nd_int, PSD_residual_mode_3_2nd_int, color="blue", label=f"PSD_mode_{mode_3}_2nd_{label_int}")
+            plt.plot(PSD_residual_mode_3_freq_t_2nd_int, PSD_residual_mode_3_2nd_int, color="blue", label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_3_freq_t_2nd_int_sim, PSD_residual_mode_3_2nd_int_sim, ':', color="blue", label=f"PSD_mode_{mode_3}_2nd_{label_int_sim}")
+            plt.plot(PSD_residual_mode_3_freq_t_2nd_int_sim, PSD_residual_mode_3_2nd_int_sim, ':', color="blue", label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(PSD_residual_mode_3_freq_t_2nd_ideal, PSD_residual_mode_3_2nd_ideal, label=f"PSD_mode_{mode_3}_2nd_{label_ideal}")
+        plt.plot(PSD_residual_mode_3_freq_t_2nd_ideal, PSD_residual_mode_3_2nd_ideal, label=f"2nd stage ({label_ideal})")
     if plot_onsky:
-        plt.plot(PSD_atm_mode_3_freq_t, PSD_atm_mode_3, color="black", label=f"atm_PSD_mode_{mode_3}")
+        plt.plot(PSD_atm_mode_3_freq_t, PSD_atm_mode_3, color="black", label="Atm")
     if plot_sim and RL:
-        plt.plot(PSD_atm_mode_3_freq_t_sim, PSD_atm_mode_3_sim, ':', color="black", label=f"atm_PSD_mode_{mode_3} (sim)")
+        plt.plot(PSD_atm_mode_3_freq_t_sim, PSD_atm_mode_3_sim, ':', color="black", label="Atm (sim)")
     plt.title(f"residual PSD mode_{mode_3}, gain {CL_gain_pyr}")
     plt.xlabel("frequency (Hz)")
     plt.yscale("log")
     plt.xscale("log")
     plt.grid(True, which='both', alpha=0.5)
     plt.minorticks_on()
-    plt.legend(loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(loc='lower left')
     plt.ylabel("PSD (nm² Hz⁻¹)")
 
 
     plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_4_freq_t_1st_RL, PSD_residual_mode_4_1st_RL, '--', color="indianred", label=f"PSD_mode_{mode_4}_1st_int")
-            plt.plot(PSD_residual_mode_4_freq_t_2nd_RL, PSD_residual_mode_4_2nd_RL, color="red", label=f"PSD_mode_{mode_4}_2nd_{label_RL}")
+            plt.plot(PSD_residual_mode_4_freq_t_1st_RL, PSD_residual_mode_4_1st_RL, '--', color="indianred", label="1st stage (integrator)")
+            plt.plot(PSD_residual_mode_4_freq_t_2nd_RL, PSD_residual_mode_4_2nd_RL, color="red", label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_4_freq_t_1st_RL_sim, PSD_residual_mode_4_1st_RL_sim, ':', color="indianred", label=f"PSD_mode_{mode_4}_1st_int ({label_int_sim})")
-            plt.plot(PSD_residual_mode_4_freq_t_2nd_RL_sim, PSD_residual_mode_4_2nd_RL_sim, ':', color="red", label=f"PSD_mode_{mode_4}_2nd_{label_RL_sim}")
+            plt.plot(PSD_residual_mode_4_freq_t_1st_RL_sim, PSD_residual_mode_4_1st_RL_sim, ':', color="indianred", label="1st stage (integrator, sim)")
+            plt.plot(PSD_residual_mode_4_freq_t_2nd_RL_sim, PSD_residual_mode_4_2nd_RL_sim, ':', color="red", label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_4_freq_t_2nd_int, PSD_residual_mode_4_2nd_int, color="blue", label=f"PSD_mode_{mode_4}_2nd_{label_int}")
+            plt.plot(PSD_residual_mode_4_freq_t_2nd_int, PSD_residual_mode_4_2nd_int, color="blue", label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_4_freq_t_2nd_int_sim, PSD_residual_mode_4_2nd_int_sim, ':', color="blue", label=f"PSD_mode_{mode_4}_2nd_{label_int_sim}")
+            plt.plot(PSD_residual_mode_4_freq_t_2nd_int_sim, PSD_residual_mode_4_2nd_int_sim, ':', color="blue", label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(PSD_residual_mode_4_freq_t_2nd_ideal, PSD_residual_mode_4_2nd_ideal, label=f"PSD_mode_{mode_4}_2nd_{label_ideal}")
+        plt.plot(PSD_residual_mode_4_freq_t_2nd_ideal, PSD_residual_mode_4_2nd_ideal, label=f"2nd stage ({label_ideal})")
     if plot_onsky:
-        plt.plot(PSD_atm_mode_4_freq_t, PSD_atm_mode_4, color="black", label=f"atm_PSD_mode_{mode_4}")
+        plt.plot(PSD_atm_mode_4_freq_t, PSD_atm_mode_4, color="black", label="Atm")
     if plot_sim and RL:
-        plt.plot(PSD_atm_mode_4_freq_t_sim, PSD_atm_mode_4_sim, ':', color="black", label=f"atm_PSD_mode_{mode_4} (sim)")
+        plt.plot(PSD_atm_mode_4_freq_t_sim, PSD_atm_mode_4_sim, ':', color="black", label="Atm (sim)")
     plt.title(f"residual PSD mode_{mode_4}, gain {CL_gain_pyr}")
     plt.xlabel("frequency (Hz)")
     plt.yscale("log")
     plt.xscale("log")
     plt.grid(True, which='both', alpha=0.5)
     plt.minorticks_on()
-    plt.legend(loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(loc='lower left')
     plt.ylabel("PSD (nm² Hz⁻¹)")
 
 
     plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_5_freq_t_1st_RL, PSD_residual_mode_5_1st_RL, '--', color="indianred", label=f"PSD_mode_{mode_5}_1st_int")
-            plt.plot(PSD_residual_mode_5_freq_t_2nd_RL, PSD_residual_mode_5_2nd_RL, color="red", label=f"PSD_mode_{mode_5}_2nd_{label_RL}")
+            plt.plot(PSD_residual_mode_5_freq_t_1st_RL, PSD_residual_mode_5_1st_RL, '--', color="indianred", label="1st stage (integrator)")
+            plt.plot(PSD_residual_mode_5_freq_t_2nd_RL, PSD_residual_mode_5_2nd_RL, color="red", label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_5_freq_t_1st_RL_sim, PSD_residual_mode_5_1st_RL_sim, ':', color="indianred", label=f"PSD_mode_{mode_5}_1st_int ({label_int_sim})")
-            plt.plot(PSD_residual_mode_5_freq_t_2nd_RL_sim, PSD_residual_mode_5_2nd_RL_sim, ':', color="red", label=f"PSD_mode_{mode_5}_2nd_{label_RL_sim}")
+            plt.plot(PSD_residual_mode_5_freq_t_1st_RL_sim, PSD_residual_mode_5_1st_RL_sim, ':', color="indianred", label="1st stage (integrator, sim)")
+            plt.plot(PSD_residual_mode_5_freq_t_2nd_RL_sim, PSD_residual_mode_5_2nd_RL_sim, ':', color="red", label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_5_freq_t_2nd_int, PSD_residual_mode_5_2nd_int, color="blue", label=f"PSD_mode_{mode_5}_2nd_{label_int}")
+            plt.plot(PSD_residual_mode_5_freq_t_2nd_int, PSD_residual_mode_5_2nd_int, color="blue", label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_5_freq_t_2nd_int_sim, PSD_residual_mode_5_2nd_int_sim, ':', color="blue", label=f"PSD_mode_{mode_5}_2nd_{label_int_sim}")
+            plt.plot(PSD_residual_mode_5_freq_t_2nd_int_sim, PSD_residual_mode_5_2nd_int_sim, ':', color="blue", label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(PSD_residual_mode_5_freq_t_2nd_ideal, PSD_residual_mode_5_2nd_ideal, label=f"PSD_mode_{mode_5}_2nd_{label_ideal}")
+        plt.plot(PSD_residual_mode_5_freq_t_2nd_ideal, PSD_residual_mode_5_2nd_ideal, label=f"2nd stage ({label_ideal})")
     if plot_onsky:
-        plt.plot(PSD_atm_mode_5_freq_t, PSD_atm_mode_5, color="black", label=f"atm_PSD_mode_{mode_5}")
+        plt.plot(PSD_atm_mode_5_freq_t, PSD_atm_mode_5, color="black", label="Atm")
     if plot_sim and RL:
-        plt.plot(PSD_atm_mode_5_freq_t_sim, PSD_atm_mode_5_sim, ':', color="black", label=f"atm_PSD_mode_{mode_5} (sim)")
+        plt.plot(PSD_atm_mode_5_freq_t_sim, PSD_atm_mode_5_sim, ':', color="black", label="Atm (sim)")
     plt.title(f"residual PSD mode_{mode_5}, gain {CL_gain_pyr}")
     plt.xlabel("frequency (Hz)")
     plt.yscale("log")
     plt.xscale("log")
     plt.grid(True, which='both', alpha=0.5)
     plt.minorticks_on()
-    plt.legend(loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(loc='lower left')
     plt.ylabel("PSD (nm² Hz⁻¹)")
 
 
@@ -711,21 +726,21 @@ print(f'ratio of total tip residual in nm²: {cumulative_trapezoid(PSD_residual_
 
 
 if plot_tPSD:
-    plt.figure(figsize=(19, 8))
+    plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_1_freq_t_1st_RL, cumulative_trapezoid(PSD_residual_mode_1_1st_RL, PSD_residual_mode_1_freq_t_1st_RL, initial=0), '--', color="indianred", lw=2.5, label="1st stage integrator")
-            plt.plot(PSD_residual_mode_1_freq_t_2nd_RL, cumulative_trapezoid(PSD_residual_mode_1_2nd_RL, PSD_residual_mode_1_freq_t_2nd_RL, initial=0), color="red", lw=2.5, label="2nd stage CNN + PO4AO")
+            plt.plot(PSD_residual_mode_1_freq_t_1st_RL, cumulative_trapezoid(PSD_residual_mode_1_1st_RL, PSD_residual_mode_1_freq_t_1st_RL, initial=0), '--', color="indianred", lw=2.5, label="1st stage (integrator)")
+            plt.plot(PSD_residual_mode_1_freq_t_2nd_RL, cumulative_trapezoid(PSD_residual_mode_1_2nd_RL, PSD_residual_mode_1_freq_t_2nd_RL, initial=0), color="red", lw=2.5, label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_1_freq_t_1st_RL_sim, cumulative_trapezoid(PSD_residual_mode_1_1st_RL_sim, PSD_residual_mode_1_freq_t_1st_RL_sim, initial=0), ':', color="indianred", lw=2.5, label=f"1st stage integrator ({label_int_sim})")
-            plt.plot(PSD_residual_mode_1_freq_t_2nd_RL_sim, cumulative_trapezoid(PSD_residual_mode_1_2nd_RL_sim, PSD_residual_mode_1_freq_t_2nd_RL_sim, initial=0), ':', color="red", lw=2.5, label=f"2nd stage CNN + PO4AO ({label_RL_sim})")
+            plt.plot(PSD_residual_mode_1_freq_t_1st_RL_sim, cumulative_trapezoid(PSD_residual_mode_1_1st_RL_sim, PSD_residual_mode_1_freq_t_1st_RL_sim, initial=0), ':', color="indianred", lw=2.5, label="1st stage (integrator, sim)")
+            plt.plot(PSD_residual_mode_1_freq_t_2nd_RL_sim, cumulative_trapezoid(PSD_residual_mode_1_2nd_RL_sim, PSD_residual_mode_1_freq_t_2nd_RL_sim, initial=0), ':', color="red", lw=2.5, label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_1_freq_t_2nd_int, cumulative_trapezoid(PSD_residual_mode_1_2nd_int, PSD_residual_mode_1_freq_t_2nd_int, initial=0), color="blue", lw=2.5, label="2nd stage CNN + integrator")
+            plt.plot(PSD_residual_mode_1_freq_t_2nd_int, cumulative_trapezoid(PSD_residual_mode_1_2nd_int, PSD_residual_mode_1_freq_t_2nd_int, initial=0), color="blue", lw=2.5, label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_1_freq_t_2nd_int_sim, cumulative_trapezoid(PSD_residual_mode_1_2nd_int_sim, PSD_residual_mode_1_freq_t_2nd_int_sim, initial=0), ':', color="blue", lw=2.5, label=f"2nd stage CNN ({label_int_sim})")
+            plt.plot(PSD_residual_mode_1_freq_t_2nd_int_sim, cumulative_trapezoid(PSD_residual_mode_1_2nd_int_sim, PSD_residual_mode_1_freq_t_2nd_int_sim, initial=0), ':', color="blue", lw=2.5, label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(PSD_residual_mode_1_freq_t_2nd_ideal, cumulative_trapezoid(PSD_residual_mode_1_2nd_ideal, PSD_residual_mode_1_freq_t_2nd_ideal, initial=0), lw=2.5, label=f"PSD_mode_{mode_1}_2nd_{label_ideal}")
+        plt.plot(PSD_residual_mode_1_freq_t_2nd_ideal, cumulative_trapezoid(PSD_residual_mode_1_2nd_ideal, PSD_residual_mode_1_freq_t_2nd_ideal, initial=0), lw=2.5, label=f"2nd stage ({label_ideal})")
 
     plt.title(f"Tip Cumulative PSD", fontsize=30)
     plt.xlabel("Frequency (Hz)", fontsize=24)
@@ -737,7 +752,7 @@ if plot_tPSD:
     plt.yticks(fontsize=20)
     plt.grid(True, which='both', alpha=0.5)
     plt.minorticks_on()
-    plt.legend(fontsize=16, loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(fontsize=16, loc='lower right')
     plt.axvspan(50, 60, alpha=0.2, color='red', zorder=0)#color='red', alpha=0.12
     # plt.text(70, 150, 'Vibration\nCompensation', fontsize=24, fontweight='bold',
     #          color='darkred', ha='left', va='center')
@@ -747,18 +762,18 @@ if plot_tPSD:
     plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_2_freq_t_1st_RL, cumulative_trapezoid(PSD_residual_mode_2_1st_RL, PSD_residual_mode_2_freq_t_1st_RL, initial=0), '--', color="indianred", label=f"PSD_mode_{mode_2}_1st_int")
-            plt.plot(PSD_residual_mode_2_freq_t_2nd_RL, cumulative_trapezoid(PSD_residual_mode_2_2nd_RL, PSD_residual_mode_2_freq_t_2nd_RL, initial=0), color="red", label=f"PSD_mode_{mode_2}_2nd_{label_RL}")
+            plt.plot(PSD_residual_mode_2_freq_t_1st_RL, cumulative_trapezoid(PSD_residual_mode_2_1st_RL, PSD_residual_mode_2_freq_t_1st_RL, initial=0), '--', color="indianred", label="1st stage (integrator)")
+            plt.plot(PSD_residual_mode_2_freq_t_2nd_RL, cumulative_trapezoid(PSD_residual_mode_2_2nd_RL, PSD_residual_mode_2_freq_t_2nd_RL, initial=0), color="red", label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_2_freq_t_1st_RL_sim, cumulative_trapezoid(PSD_residual_mode_2_1st_RL_sim, PSD_residual_mode_2_freq_t_1st_RL_sim, initial=0), ':', color="indianred", label=f"PSD_mode_{mode_2}_1st_int ({label_int_sim})")
-            plt.plot(PSD_residual_mode_2_freq_t_2nd_RL_sim, cumulative_trapezoid(PSD_residual_mode_2_2nd_RL_sim, PSD_residual_mode_2_freq_t_2nd_RL_sim, initial=0), ':', color="red", label=f"PSD_mode_{mode_2}_2nd_{label_RL_sim}")
+            plt.plot(PSD_residual_mode_2_freq_t_1st_RL_sim, cumulative_trapezoid(PSD_residual_mode_2_1st_RL_sim, PSD_residual_mode_2_freq_t_1st_RL_sim, initial=0), ':', color="indianred", label="1st stage (integrator, sim)")
+            plt.plot(PSD_residual_mode_2_freq_t_2nd_RL_sim, cumulative_trapezoid(PSD_residual_mode_2_2nd_RL_sim, PSD_residual_mode_2_freq_t_2nd_RL_sim, initial=0), ':', color="red", label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_2_freq_t_2nd_int, cumulative_trapezoid(PSD_residual_mode_2_2nd_int, PSD_residual_mode_2_freq_t_2nd_int, initial=0), color="blue", label=f"PSD_mode_{mode_2}_2nd_{label_int}")
+            plt.plot(PSD_residual_mode_2_freq_t_2nd_int, cumulative_trapezoid(PSD_residual_mode_2_2nd_int, PSD_residual_mode_2_freq_t_2nd_int, initial=0), color="blue", label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_2_freq_t_2nd_int_sim, cumulative_trapezoid(PSD_residual_mode_2_2nd_int_sim, PSD_residual_mode_2_freq_t_2nd_int_sim, initial=0), ':', color="blue", label=f"PSD_mode_{mode_2}_2nd_{label_int_sim}")
+            plt.plot(PSD_residual_mode_2_freq_t_2nd_int_sim, cumulative_trapezoid(PSD_residual_mode_2_2nd_int_sim, PSD_residual_mode_2_freq_t_2nd_int_sim, initial=0), ':', color="blue", label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(PSD_residual_mode_2_freq_t_2nd_ideal, cumulative_trapezoid(PSD_residual_mode_2_2nd_ideal, PSD_residual_mode_2_freq_t_2nd_ideal, initial=0), label=f"PSD_mode_{mode_2}_2nd_{label_ideal}")
+        plt.plot(PSD_residual_mode_2_freq_t_2nd_ideal, cumulative_trapezoid(PSD_residual_mode_2_2nd_ideal, PSD_residual_mode_2_freq_t_2nd_ideal, initial=0), label=f"2nd stage ({label_ideal})")
 
     plt.title(f"Cumulative PSD KL mode {mode_2}, gain {CL_gain_pyr}")
     plt.xlabel("frequency (Hz)")
@@ -766,25 +781,25 @@ if plot_tPSD:
     plt.xscale("log")
     plt.grid(True, which='both', alpha=0.5)
     plt.minorticks_on()
-    plt.legend(loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(loc='lower right')
     plt.ylabel("cumulative PSD (nm²)")
 
 
     plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_3_freq_t_1st_RL, cumulative_trapezoid(PSD_residual_mode_3_1st_RL, PSD_residual_mode_3_freq_t_1st_RL, initial=0), '--', color="indianred", label=f"PSD_mode_{mode_3}_1st_int")
-            plt.plot(PSD_residual_mode_3_freq_t_2nd_RL, cumulative_trapezoid(PSD_residual_mode_3_2nd_RL, PSD_residual_mode_3_freq_t_2nd_RL, initial=0), color="red", label=f"PSD_mode_{mode_3}_2nd_{label_RL}")
+            plt.plot(PSD_residual_mode_3_freq_t_1st_RL, cumulative_trapezoid(PSD_residual_mode_3_1st_RL, PSD_residual_mode_3_freq_t_1st_RL, initial=0), '--', color="indianred", label="1st stage (integrator)")
+            plt.plot(PSD_residual_mode_3_freq_t_2nd_RL, cumulative_trapezoid(PSD_residual_mode_3_2nd_RL, PSD_residual_mode_3_freq_t_2nd_RL, initial=0), color="red", label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_3_freq_t_1st_RL_sim, cumulative_trapezoid(PSD_residual_mode_3_1st_RL_sim, PSD_residual_mode_3_freq_t_1st_RL_sim, initial=0), ':', color="indianred", label=f"PSD_mode_{mode_3}_1st_int ({label_int_sim})")
-            plt.plot(PSD_residual_mode_3_freq_t_2nd_RL_sim, cumulative_trapezoid(PSD_residual_mode_3_2nd_RL_sim, PSD_residual_mode_3_freq_t_2nd_RL_sim, initial=0), ':', color="red", label=f"PSD_mode_{mode_3}_2nd_{label_RL_sim}")
+            plt.plot(PSD_residual_mode_3_freq_t_1st_RL_sim, cumulative_trapezoid(PSD_residual_mode_3_1st_RL_sim, PSD_residual_mode_3_freq_t_1st_RL_sim, initial=0), ':', color="indianred", label="1st stage (integrator, sim)")
+            plt.plot(PSD_residual_mode_3_freq_t_2nd_RL_sim, cumulative_trapezoid(PSD_residual_mode_3_2nd_RL_sim, PSD_residual_mode_3_freq_t_2nd_RL_sim, initial=0), ':', color="red", label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_3_freq_t_2nd_int, cumulative_trapezoid(PSD_residual_mode_3_2nd_int, PSD_residual_mode_3_freq_t_2nd_int, initial=0), color="blue", label=f"PSD_mode_{mode_3}_2nd_{label_int}")
+            plt.plot(PSD_residual_mode_3_freq_t_2nd_int, cumulative_trapezoid(PSD_residual_mode_3_2nd_int, PSD_residual_mode_3_freq_t_2nd_int, initial=0), color="blue", label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_3_freq_t_2nd_int_sim, cumulative_trapezoid(PSD_residual_mode_3_2nd_int_sim, PSD_residual_mode_3_freq_t_2nd_int_sim, initial=0), ':', color="blue", label=f"PSD_mode_{mode_3}_2nd_{label_int_sim}")
+            plt.plot(PSD_residual_mode_3_freq_t_2nd_int_sim, cumulative_trapezoid(PSD_residual_mode_3_2nd_int_sim, PSD_residual_mode_3_freq_t_2nd_int_sim, initial=0), ':', color="blue", label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(PSD_residual_mode_3_freq_t_2nd_ideal, cumulative_trapezoid(PSD_residual_mode_3_2nd_ideal, PSD_residual_mode_3_freq_t_2nd_ideal, initial=0), label=f"PSD_mode_{mode_3}_2nd_{label_ideal}")
+        plt.plot(PSD_residual_mode_3_freq_t_2nd_ideal, cumulative_trapezoid(PSD_residual_mode_3_2nd_ideal, PSD_residual_mode_3_freq_t_2nd_ideal, initial=0), label=f"2nd stage ({label_ideal})")
 
     plt.title(f"Cumulative PSD KL mode {mode_3}, gain {CL_gain_pyr}")
     plt.xlabel("frequency (Hz)")
@@ -792,25 +807,25 @@ if plot_tPSD:
     plt.xscale("log")
     plt.grid(True, which='both', alpha=0.5)
     plt.minorticks_on()
-    plt.legend(loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(loc='lower right')
     plt.ylabel("cumulative PSD (nm²)")
 
 
     plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_4_freq_t_1st_RL, cumulative_trapezoid(PSD_residual_mode_4_1st_RL, PSD_residual_mode_4_freq_t_1st_RL, initial=0), '--', color="indianred", label=f"PSD_mode_{mode_4}_1st_int")
-            plt.plot(PSD_residual_mode_4_freq_t_2nd_RL, cumulative_trapezoid(PSD_residual_mode_4_2nd_RL, PSD_residual_mode_4_freq_t_2nd_RL, initial=0), color="red", label=f"PSD_mode_{mode_4}_2nd_{label_RL}")
+            plt.plot(PSD_residual_mode_4_freq_t_1st_RL, cumulative_trapezoid(PSD_residual_mode_4_1st_RL, PSD_residual_mode_4_freq_t_1st_RL, initial=0), '--', color="indianred", label="1st stage (integrator)")
+            plt.plot(PSD_residual_mode_4_freq_t_2nd_RL, cumulative_trapezoid(PSD_residual_mode_4_2nd_RL, PSD_residual_mode_4_freq_t_2nd_RL, initial=0), color="red", label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_4_freq_t_1st_RL_sim, cumulative_trapezoid(PSD_residual_mode_4_1st_RL_sim, PSD_residual_mode_4_freq_t_1st_RL_sim, initial=0), ':', color="indianred", label=f"PSD_mode_{mode_4}_1st_int ({label_int_sim})")
-            plt.plot(PSD_residual_mode_4_freq_t_2nd_RL_sim, cumulative_trapezoid(PSD_residual_mode_4_2nd_RL_sim, PSD_residual_mode_4_freq_t_2nd_RL_sim, initial=0), ':', color="red", label=f"PSD_mode_{mode_4}_2nd_{label_RL_sim}")
+            plt.plot(PSD_residual_mode_4_freq_t_1st_RL_sim, cumulative_trapezoid(PSD_residual_mode_4_1st_RL_sim, PSD_residual_mode_4_freq_t_1st_RL_sim, initial=0), ':', color="indianred", label="1st stage (integrator, sim)")
+            plt.plot(PSD_residual_mode_4_freq_t_2nd_RL_sim, cumulative_trapezoid(PSD_residual_mode_4_2nd_RL_sim, PSD_residual_mode_4_freq_t_2nd_RL_sim, initial=0), ':', color="red", label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_4_freq_t_2nd_int, cumulative_trapezoid(PSD_residual_mode_4_2nd_int, PSD_residual_mode_4_freq_t_2nd_int, initial=0), color="blue", label=f"PSD_mode_{mode_4}_2nd_{label_int}")
+            plt.plot(PSD_residual_mode_4_freq_t_2nd_int, cumulative_trapezoid(PSD_residual_mode_4_2nd_int, PSD_residual_mode_4_freq_t_2nd_int, initial=0), color="blue", label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_4_freq_t_2nd_int_sim, cumulative_trapezoid(PSD_residual_mode_4_2nd_int_sim, PSD_residual_mode_4_freq_t_2nd_int_sim, initial=0), ':', color="blue", label=f"PSD_mode_{mode_4}_2nd_{label_int_sim}")
+            plt.plot(PSD_residual_mode_4_freq_t_2nd_int_sim, cumulative_trapezoid(PSD_residual_mode_4_2nd_int_sim, PSD_residual_mode_4_freq_t_2nd_int_sim, initial=0), ':', color="blue", label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(PSD_residual_mode_4_freq_t_2nd_ideal, cumulative_trapezoid(PSD_residual_mode_4_2nd_ideal, PSD_residual_mode_4_freq_t_2nd_ideal, initial=0), label=f"PSD_mode_{mode_4}_2nd_{label_ideal}")
+        plt.plot(PSD_residual_mode_4_freq_t_2nd_ideal, cumulative_trapezoid(PSD_residual_mode_4_2nd_ideal, PSD_residual_mode_4_freq_t_2nd_ideal, initial=0), label=f"2nd stage ({label_ideal})")
 
     plt.title(f"Cumulative PSD KL mode {mode_4}, gain {CL_gain_pyr}")
     plt.xlabel("frequency (Hz)")
@@ -818,25 +833,25 @@ if plot_tPSD:
     plt.xscale("log")
     plt.grid(True, which='both', alpha=0.5)
     plt.minorticks_on()
-    plt.legend(loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(loc='lower right')
     plt.ylabel("cumulative PSD (nm²)")
 
 
     plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_5_freq_t_1st_RL, cumulative_trapezoid(PSD_residual_mode_5_1st_RL, PSD_residual_mode_5_freq_t_1st_RL, initial=0), '--', color="indianred", label=f"PSD_mode_{mode_5}_1st_int")
-            plt.plot(PSD_residual_mode_5_freq_t_2nd_RL, cumulative_trapezoid(PSD_residual_mode_5_2nd_RL, PSD_residual_mode_5_freq_t_2nd_RL, initial=0), color="red", label=f"PSD_mode_{mode_5}_2nd_{label_RL}")
+            plt.plot(PSD_residual_mode_5_freq_t_1st_RL, cumulative_trapezoid(PSD_residual_mode_5_1st_RL, PSD_residual_mode_5_freq_t_1st_RL, initial=0), '--', color="indianred", label="1st stage (integrator)")
+            plt.plot(PSD_residual_mode_5_freq_t_2nd_RL, cumulative_trapezoid(PSD_residual_mode_5_2nd_RL, PSD_residual_mode_5_freq_t_2nd_RL, initial=0), color="red", label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_5_freq_t_1st_RL_sim, cumulative_trapezoid(PSD_residual_mode_5_1st_RL_sim, PSD_residual_mode_5_freq_t_1st_RL_sim, initial=0), ':', color="indianred", label=f"PSD_mode_{mode_5}_1st_int ({label_int_sim})")
-            plt.plot(PSD_residual_mode_5_freq_t_2nd_RL_sim, cumulative_trapezoid(PSD_residual_mode_5_2nd_RL_sim, PSD_residual_mode_5_freq_t_2nd_RL_sim, initial=0), ':', color="red", label=f"PSD_mode_{mode_5}_2nd_{label_RL_sim}")
+            plt.plot(PSD_residual_mode_5_freq_t_1st_RL_sim, cumulative_trapezoid(PSD_residual_mode_5_1st_RL_sim, PSD_residual_mode_5_freq_t_1st_RL_sim, initial=0), ':', color="indianred", label="1st stage (integrator, sim)")
+            plt.plot(PSD_residual_mode_5_freq_t_2nd_RL_sim, cumulative_trapezoid(PSD_residual_mode_5_2nd_RL_sim, PSD_residual_mode_5_freq_t_2nd_RL_sim, initial=0), ':', color="red", label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_5_freq_t_2nd_int, cumulative_trapezoid(PSD_residual_mode_5_2nd_int, PSD_residual_mode_5_freq_t_2nd_int, initial=0), color="blue", label=f"PSD_mode_{mode_5}_2nd_{label_int}")
+            plt.plot(PSD_residual_mode_5_freq_t_2nd_int, cumulative_trapezoid(PSD_residual_mode_5_2nd_int, PSD_residual_mode_5_freq_t_2nd_int, initial=0), color="blue", label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_5_freq_t_2nd_int_sim, cumulative_trapezoid(PSD_residual_mode_5_2nd_int_sim, PSD_residual_mode_5_freq_t_2nd_int_sim, initial=0), ':', color="blue", label=f"PSD_mode_{mode_5}_2nd_{label_int_sim}")
+            plt.plot(PSD_residual_mode_5_freq_t_2nd_int_sim, cumulative_trapezoid(PSD_residual_mode_5_2nd_int_sim, PSD_residual_mode_5_freq_t_2nd_int_sim, initial=0), ':', color="blue", label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(PSD_residual_mode_5_freq_t_2nd_ideal, cumulative_trapezoid(PSD_residual_mode_5_2nd_ideal, PSD_residual_mode_5_freq_t_2nd_ideal, initial=0), label=f"PSD_mode_{mode_5}_2nd_{label_ideal}")
+        plt.plot(PSD_residual_mode_5_freq_t_2nd_ideal, cumulative_trapezoid(PSD_residual_mode_5_2nd_ideal, PSD_residual_mode_5_freq_t_2nd_ideal, initial=0), label=f"2nd stage ({label_ideal})")
 
     plt.title(f"Cumulative PSD KL mode {mode_5}, gain {CL_gain_pyr}")
     plt.xlabel("frequency (Hz)")
@@ -844,7 +859,7 @@ if plot_tPSD:
     plt.xscale("log")
     plt.grid(True, which='both', alpha=0.5)
     plt.minorticks_on()
-    plt.legend(loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(loc='lower right')
     plt.ylabel("cumulative PSD (nm²)")
 
 
@@ -895,23 +910,23 @@ if plot_tPSD:
     plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_1_freq_t_2nd_RL, PSD_mode_1_ratio_RL, color="red", label=f"PSD_mode_{mode_1}_2nd_{label_RL}")
+            plt.plot(PSD_residual_mode_1_freq_t_2nd_RL, PSD_mode_1_ratio_RL, color="red", label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_1_freq_t_2nd_RL_sim, PSD_mode_1_ratio_RL_sim, ':', color="red", label=f"PSD_mode_{mode_1}_2nd_{label_int_sim}")
+            plt.plot(PSD_residual_mode_1_freq_t_2nd_RL_sim, PSD_mode_1_ratio_RL_sim, ':', color="red", label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_1_freq_t_2nd_int, PSD_mode_1_ratio_int, color="blue", label=f"PSD_mode_{mode_1}_2nd_{label_int}")
+            plt.plot(PSD_residual_mode_1_freq_t_2nd_int, PSD_mode_1_ratio_int, color="blue", label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_1_freq_t_2nd_int_sim, PSD_mode_1_ratio_int_sim, ':', color="blue", label=f"PSD_mode_{mode_1}_2nd_{label_int_sim}")
+            plt.plot(PSD_residual_mode_1_freq_t_2nd_int_sim, PSD_mode_1_ratio_int_sim, ':', color="blue", label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(PSD_residual_mode_1_freq_t_2nd_ideal, PSD_mode_1_ratio_ideal, label=f"PSD_mode_{mode_1}_2nd_{label_ideal}")
+        plt.plot(PSD_residual_mode_1_freq_t_2nd_ideal, PSD_mode_1_ratio_ideal, label=f"2nd stage ({label_ideal})")
     plt.title(f"Gain of 2nd stage over 1st stage {mode_1}, gain {CL_gain_pyr}")
     plt.xlabel("frequency (Hz)")
     plt.yscale("log")
     plt.xscale("log")
     plt.grid(True, which='both', alpha=0.5)
     plt.minorticks_on()
-    plt.legend(loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(loc='lower left')
     plt.ylabel("1st / 2nd stage PSD ratio")
 
 
@@ -919,23 +934,23 @@ if plot_tPSD:
     plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_2_freq_t_2nd_RL, PSD_mode_2_ratio_RL, color="red", label=f"PSD_mode_{mode_2}_2nd_{label_RL}")
+            plt.plot(PSD_residual_mode_2_freq_t_2nd_RL, PSD_mode_2_ratio_RL, color="red", label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_2_freq_t_2nd_RL_sim, PSD_mode_2_ratio_RL_sim, ':', color="red", label=f"PSD_mode_{mode_2}_2nd_{label_RL_sim}")
+            plt.plot(PSD_residual_mode_2_freq_t_2nd_RL_sim, PSD_mode_2_ratio_RL_sim, ':', color="red", label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_2_freq_t_2nd_int, PSD_mode_2_ratio_int, color="blue", label=f"PSD_mode_{mode_2}_2nd_{label_int}")
+            plt.plot(PSD_residual_mode_2_freq_t_2nd_int, PSD_mode_2_ratio_int, color="blue", label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_2_freq_t_2nd_int_sim, PSD_mode_2_ratio_int_sim, ':', color="blue", label=f"PSD_mode_{mode_2}_2nd_{label_int_sim}")
+            plt.plot(PSD_residual_mode_2_freq_t_2nd_int_sim, PSD_mode_2_ratio_int_sim, ':', color="blue", label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(PSD_residual_mode_2_freq_t_2nd_ideal, PSD_mode_2_ratio_ideal, label=f"PSD_mode_{mode_2}_2nd_{label_ideal}")
+        plt.plot(PSD_residual_mode_2_freq_t_2nd_ideal, PSD_mode_2_ratio_ideal, label=f"2nd stage ({label_ideal})")
     plt.title(f"Gain of 2nd stage over 1st stage {mode_2}, gain {CL_gain_pyr}")
     plt.xlabel("frequency (Hz)")
     plt.yscale("log")
     plt.xscale("log")
     plt.grid(True, which='both', alpha=0.5)
     plt.minorticks_on()
-    plt.legend(loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(loc='lower left')
     plt.ylabel("1st / 2nd stage PSD ratio")
 
 
@@ -943,23 +958,23 @@ if plot_tPSD:
     plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_3_freq_t_2nd_RL, PSD_mode_3_ratio_RL, color="red", label=f"PSD_mode_{mode_3}_2nd_{label_RL}")
+            plt.plot(PSD_residual_mode_3_freq_t_2nd_RL, PSD_mode_3_ratio_RL, color="red", label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_3_freq_t_2nd_RL_sim, PSD_mode_3_ratio_RL_sim, ':', color="red", label=f"PSD_mode_{mode_3}_2nd_{label_RL_sim}")
+            plt.plot(PSD_residual_mode_3_freq_t_2nd_RL_sim, PSD_mode_3_ratio_RL_sim, ':', color="red", label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_3_freq_t_2nd_int, PSD_mode_3_ratio_int, color="blue", label=f"PSD_mode_{mode_3}_2nd_{label_int}")
+            plt.plot(PSD_residual_mode_3_freq_t_2nd_int, PSD_mode_3_ratio_int, color="blue", label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_3_freq_t_2nd_int_sim, PSD_mode_3_ratio_int_sim, ':', color="blue", label=f"PSD_mode_{mode_3}_2nd_{label_int_sim}")
+            plt.plot(PSD_residual_mode_3_freq_t_2nd_int_sim, PSD_mode_3_ratio_int_sim, ':', color="blue", label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(PSD_residual_mode_3_freq_t_2nd_ideal, PSD_mode_3_ratio_ideal, label=f"PSD_mode_{mode_3}_2nd_{label_ideal}")
+        plt.plot(PSD_residual_mode_3_freq_t_2nd_ideal, PSD_mode_3_ratio_ideal, label=f"2nd stage ({label_ideal})")
     plt.title(f"Gain of 2nd stage over 1st stage {mode_3}, gain {CL_gain_pyr}")
     plt.xlabel("frequency (Hz)")
     plt.yscale("log")
     plt.xscale("log")
     plt.grid(True, which='both', alpha=0.5)
     plt.minorticks_on()
-    plt.legend(loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(loc='lower left')
     plt.ylabel("1st / 2nd stage PSD ratio")
 
 
@@ -969,23 +984,23 @@ if plot_tPSD:
     plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_4_freq_t_2nd_RL, PSD_mode_4_ratio_RL, color="red", label=f"PSD_mode_{mode_4}_2nd_{label_RL}")
+            plt.plot(PSD_residual_mode_4_freq_t_2nd_RL, PSD_mode_4_ratio_RL, color="red", label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_4_freq_t_2nd_RL_sim, PSD_mode_4_ratio_RL_sim, ':', color="red", label=f"PSD_mode_{mode_4}_2nd_{label_RL_sim}")
+            plt.plot(PSD_residual_mode_4_freq_t_2nd_RL_sim, PSD_mode_4_ratio_RL_sim, ':', color="red", label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_4_freq_t_2nd_int, PSD_mode_4_ratio_int, color="blue", label=f"PSD_mode_{mode_4}_2nd_{label_int}")
+            plt.plot(PSD_residual_mode_4_freq_t_2nd_int, PSD_mode_4_ratio_int, color="blue", label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_4_freq_t_2nd_int_sim, PSD_mode_4_ratio_int_sim, ':', color="blue", label=f"PSD_mode_{mode_4}_2nd_{label_int_sim}")
+            plt.plot(PSD_residual_mode_4_freq_t_2nd_int_sim, PSD_mode_4_ratio_int_sim, ':', color="blue", label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(PSD_residual_mode_4_freq_t_2nd_ideal, PSD_mode_4_ratio_ideal, label=f"PSD_mode_{mode_4}_2nd_{label_ideal}")
+        plt.plot(PSD_residual_mode_4_freq_t_2nd_ideal, PSD_mode_4_ratio_ideal, label=f"2nd stage ({label_ideal})")
     plt.title(f"Gain of 2nd stage over 1st stage {mode_4}, gain {CL_gain_pyr}")
     plt.xlabel("frequency (Hz)")
     plt.yscale("log")
     plt.xscale("log")
     plt.grid(True, which='both', alpha=0.5)
     plt.minorticks_on()
-    plt.legend(loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(loc='lower left')
     plt.ylabel("1st / 2nd stage PSD ratio")
 
 
@@ -993,23 +1008,23 @@ if plot_tPSD:
     plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_5_freq_t_2nd_RL, PSD_mode_5_ratio_RL, color="red", label=f"PSD_mode_{mode_5}_2nd_{label_RL}")
+            plt.plot(PSD_residual_mode_5_freq_t_2nd_RL, PSD_mode_5_ratio_RL, color="red", label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_5_freq_t_2nd_RL_sim, PSD_mode_5_ratio_RL_sim, ':', color="red", label=f"PSD_mode_{mode_5}_2nd_{label_RL_sim}")
+            plt.plot(PSD_residual_mode_5_freq_t_2nd_RL_sim, PSD_mode_5_ratio_RL_sim, ':', color="red", label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_5_freq_t_2nd_int, PSD_mode_5_ratio_int, color="blue", label=f"PSD_mode_{mode_5}_2nd_{label_int}")
+            plt.plot(PSD_residual_mode_5_freq_t_2nd_int, PSD_mode_5_ratio_int, color="blue", label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_5_freq_t_2nd_int_sim, PSD_mode_5_ratio_int_sim, ':', color="blue", label=f"PSD_mode_{mode_5}_2nd_{label_int_sim}")
+            plt.plot(PSD_residual_mode_5_freq_t_2nd_int_sim, PSD_mode_5_ratio_int_sim, ':', color="blue", label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(PSD_residual_mode_5_freq_t_2nd_ideal, PSD_mode_5_ratio_ideal, label=f"PSD_mode_{mode_5}_2nd_{label_ideal}")
+        plt.plot(PSD_residual_mode_5_freq_t_2nd_ideal, PSD_mode_5_ratio_ideal, label=f"2nd stage ({label_ideal})")
     plt.title(f"Gain of 2nd stage over 1st stage {mode_5}, gain {CL_gain_pyr}")
     plt.xlabel("frequency (Hz)")
     plt.yscale("log")
     plt.xscale("log")
     plt.grid(True, which='both', alpha=0.5)
     plt.minorticks_on()
-    plt.legend(loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(loc='lower left')
     plt.ylabel("1st / 2nd stage PSD ratio")
 
 
@@ -1092,19 +1107,19 @@ if plot_tPSD:
     plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_1_freq_t_1st_RL[idx_CL], tETF_mode_1_1st_RL, '--', color="indianred", label=f"ETF mode_{mode_1}_1st_{label_RL}")
-            plt.plot(PSD_residual_mode_1_freq_t_2nd_RL[idx_CL], tETF_mode_1_2nd_RL, color="red", label=f"ETF mode_{mode_1}_2nd_{label_RL}")
+            plt.plot(PSD_residual_mode_1_freq_t_1st_RL[idx_CL], tETF_mode_1_1st_RL, '--', color="indianred", label="1st stage (integrator)")
+            plt.plot(PSD_residual_mode_1_freq_t_2nd_RL[idx_CL], tETF_mode_1_2nd_RL, color="red", label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_1_freq_t_1st_RL_sim[idx_CL_sim], tETF_mode_1_1st_RL_sim, ':', color="indianred", label=f"ETF mode_{mode_1}_1st_{label_int_sim}")
-            plt.plot(PSD_residual_mode_1_freq_t_2nd_RL_sim[idx_CL_sim], tETF_mode_1_2nd_RL_sim, ':', color="red", label=f"ETF mode_{mode_1}_2nd_{label_RL_sim}")
+            plt.plot(PSD_residual_mode_1_freq_t_1st_RL_sim[idx_CL_sim], tETF_mode_1_1st_RL_sim, ':', color="indianred", label="1st stage (integrator, sim)")
+            plt.plot(PSD_residual_mode_1_freq_t_2nd_RL_sim[idx_CL_sim], tETF_mode_1_2nd_RL_sim, ':', color="red", label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_1_freq_t_2nd_int[idx_CL], tETF_mode_1_2nd_int, color="blue", label=f"ETF mode_{mode_1}_2nd_{label_int}")
+            plt.plot(PSD_residual_mode_1_freq_t_2nd_int[idx_CL], tETF_mode_1_2nd_int, color="blue", label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_1_freq_t_2nd_int_sim[idx_CL_sim], tETF_mode_1_2nd_int_sim, ':', color="blue", label=f"ETF mode_{mode_1}_2nd_{label_int_sim}")
+            plt.plot(PSD_residual_mode_1_freq_t_2nd_int_sim[idx_CL_sim], tETF_mode_1_2nd_int_sim, ':', color="blue", label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(PSD_residual_mode_1_freq_t_1st_ideal[idx_CL], tETF_mode_1_1st_ideal, '--', label=f"ETF mode_{mode_1}_1st_{label_ideal}")
-        plt.plot(PSD_residual_mode_1_freq_t_2nd_ideal[idx_CL], tETF_mode_1_2nd_ideal, label=f"ETF mode_{mode_1}_2nd_{label_ideal}")
+        plt.plot(PSD_residual_mode_1_freq_t_1st_ideal[idx_CL], tETF_mode_1_1st_ideal, '--', label=f"1st stage ({label_ideal})")
+        plt.plot(PSD_residual_mode_1_freq_t_2nd_ideal[idx_CL], tETF_mode_1_2nd_ideal, label=f"2nd stage ({label_ideal})")
     plt.title("temporal error transfer functions")
     plt.ylabel("tETF")
     plt.xlabel("frequency (Hz)")
@@ -1112,26 +1127,26 @@ if plot_tPSD:
     plt.yscale("log")
     plt.grid(True, which='both', alpha=0.5)
     plt.minorticks_on()
-    plt.legend(loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(loc='upper left')
 
 
     #tilt
     plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_2_freq_t_1st_RL[idx_CL], tETF_mode_2_1st_RL, '--', color="indianred", label=f"ETF mode_{mode_2}_1st_{label_RL}")
-            plt.plot(PSD_residual_mode_2_freq_t_2nd_RL[idx_CL], tETF_mode_2_2nd_RL, color="red", label=f"ETF mode_{mode_2}_2nd_{label_RL}")
+            plt.plot(PSD_residual_mode_2_freq_t_1st_RL[idx_CL], tETF_mode_2_1st_RL, '--', color="indianred", label="1st stage (integrator)")
+            plt.plot(PSD_residual_mode_2_freq_t_2nd_RL[idx_CL], tETF_mode_2_2nd_RL, color="red", label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_2_freq_t_1st_RL_sim[idx_CL_sim], tETF_mode_2_1st_RL_sim, ':', color="indianred", label=f"ETF mode_{mode_2}_1st_{label_int_sim}")
-            plt.plot(PSD_residual_mode_2_freq_t_2nd_RL_sim[idx_CL_sim], tETF_mode_2_2nd_RL_sim, ':', color="red", label=f"ETF mode_{mode_2}_2nd_{label_RL_sim}")
+            plt.plot(PSD_residual_mode_2_freq_t_1st_RL_sim[idx_CL_sim], tETF_mode_2_1st_RL_sim, ':', color="indianred", label="1st stage (integrator, sim)")
+            plt.plot(PSD_residual_mode_2_freq_t_2nd_RL_sim[idx_CL_sim], tETF_mode_2_2nd_RL_sim, ':', color="red", label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_2_freq_t_2nd_int[idx_CL], tETF_mode_2_2nd_int, color="blue", label=f"ETF mode_{mode_2}_2nd_{label_int}")
+            plt.plot(PSD_residual_mode_2_freq_t_2nd_int[idx_CL], tETF_mode_2_2nd_int, color="blue", label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_2_freq_t_2nd_int_sim[idx_CL_sim], tETF_mode_2_2nd_int_sim, ':', color="blue", label=f"ETF mode_{mode_2}_2nd_{label_int_sim}")
+            plt.plot(PSD_residual_mode_2_freq_t_2nd_int_sim[idx_CL_sim], tETF_mode_2_2nd_int_sim, ':', color="blue", label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(PSD_residual_mode_2_freq_t_1st_ideal[idx_CL], tETF_mode_2_1st_ideal, '--', label=f"ETF mode_{mode_2}_1st_{label_ideal}")
-        plt.plot(PSD_residual_mode_2_freq_t_2nd_ideal[idx_CL], tETF_mode_2_2nd_ideal, label=f"ETF mode_{mode_2}_2nd_{label_ideal}")
+        plt.plot(PSD_residual_mode_2_freq_t_1st_ideal[idx_CL], tETF_mode_2_1st_ideal, '--', label=f"1st stage ({label_ideal})")
+        plt.plot(PSD_residual_mode_2_freq_t_2nd_ideal[idx_CL], tETF_mode_2_2nd_ideal, label=f"2nd stage ({label_ideal})")
     plt.title("temporal error transfer functions")
     plt.ylabel("tETF")
     plt.xlabel("frequency (Hz)")
@@ -1139,25 +1154,25 @@ if plot_tPSD:
     plt.yscale("log")
     plt.grid(True, which='both', alpha=0.5)
     plt.minorticks_on()
-    plt.legend(loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(loc='upper left')
 
     #100
     plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_3_freq_t_1st_RL[idx_CL], tETF_mode_3_1st_RL, '--', color="indianred", label=f"ETF mode_{mode_3}_1st_{label_RL}")
-            plt.plot(PSD_residual_mode_3_freq_t_2nd_RL[idx_CL], tETF_mode_3_2nd_RL, color="red", label=f"ETF mode_{mode_3}_2nd_{label_RL}")
+            plt.plot(PSD_residual_mode_3_freq_t_1st_RL[idx_CL], tETF_mode_3_1st_RL, '--', color="indianred", label="1st stage (integrator)")
+            plt.plot(PSD_residual_mode_3_freq_t_2nd_RL[idx_CL], tETF_mode_3_2nd_RL, color="red", label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_3_freq_t_1st_RL_sim[idx_CL_sim], tETF_mode_3_1st_RL_sim, ':', color="indianred", label=f"ETF mode_{mode_3}_1st_{label_int_sim}")
-            plt.plot(PSD_residual_mode_3_freq_t_2nd_RL_sim[idx_CL_sim], tETF_mode_3_2nd_RL_sim, ':', color="red", label=f"ETF mode_{mode_3}_2nd_{label_RL_sim}")
+            plt.plot(PSD_residual_mode_3_freq_t_1st_RL_sim[idx_CL_sim], tETF_mode_3_1st_RL_sim, ':', color="indianred", label="1st stage (integrator, sim)")
+            plt.plot(PSD_residual_mode_3_freq_t_2nd_RL_sim[idx_CL_sim], tETF_mode_3_2nd_RL_sim, ':', color="red", label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_3_freq_t_2nd_int[idx_CL], tETF_mode_3_2nd_int, color="blue", label=f"ETF mode_{mode_3}_2nd_{label_int}")
+            plt.plot(PSD_residual_mode_3_freq_t_2nd_int[idx_CL], tETF_mode_3_2nd_int, color="blue", label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_3_freq_t_2nd_int_sim[idx_CL_sim], tETF_mode_3_2nd_int_sim, ':', color="blue", label=f"ETF mode_{mode_3}_2nd_{label_int_sim}")
+            plt.plot(PSD_residual_mode_3_freq_t_2nd_int_sim[idx_CL_sim], tETF_mode_3_2nd_int_sim, ':', color="blue", label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(PSD_residual_mode_3_freq_t_1st_ideal[idx_CL], tETF_mode_3_1st_ideal, '--', label=f"ETF mode_{mode_3}_1st_{label_ideal}")
-        plt.plot(PSD_residual_mode_3_freq_t_2nd_ideal[idx_CL], tETF_mode_3_2nd_ideal, label=f"ETF mode_{mode_3}_2nd_{label_ideal}")
+        plt.plot(PSD_residual_mode_3_freq_t_1st_ideal[idx_CL], tETF_mode_3_1st_ideal, '--', label=f"1st stage ({label_ideal})")
+        plt.plot(PSD_residual_mode_3_freq_t_2nd_ideal[idx_CL], tETF_mode_3_2nd_ideal, label=f"2nd stage ({label_ideal})")
     plt.title("temporal error transfer functions")
     plt.ylabel("tETF")
     plt.xlabel("frequency (Hz)")
@@ -1165,25 +1180,25 @@ if plot_tPSD:
     plt.yscale("log")
     plt.grid(True, which='both', alpha=0.5)
     plt.minorticks_on()
-    plt.legend(loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(loc='upper left')
 
     #200
     plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_4_freq_t_1st_RL[idx_CL], tETF_mode_4_1st_RL, '--', color="indianred", label=f"ETF mode_{mode_4}_1st_{label_RL}")
-            plt.plot(PSD_residual_mode_4_freq_t_2nd_RL[idx_CL], tETF_mode_4_2nd_RL, color="red", label=f"ETF mode_{mode_4}_2nd_{label_RL}")
+            plt.plot(PSD_residual_mode_4_freq_t_1st_RL[idx_CL], tETF_mode_4_1st_RL, '--', color="indianred", label="1st stage (integrator)")
+            plt.plot(PSD_residual_mode_4_freq_t_2nd_RL[idx_CL], tETF_mode_4_2nd_RL, color="red", label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_4_freq_t_1st_RL_sim[idx_CL_sim], tETF_mode_4_1st_RL_sim, ':', color="indianred", label=f"ETF mode_{mode_4}_1st_{label_int_sim}")
-            plt.plot(PSD_residual_mode_4_freq_t_2nd_RL_sim[idx_CL_sim], tETF_mode_4_2nd_RL_sim, ':', color="red", label=f"ETF mode_{mode_4}_2nd_{label_RL_sim}")
+            plt.plot(PSD_residual_mode_4_freq_t_1st_RL_sim[idx_CL_sim], tETF_mode_4_1st_RL_sim, ':', color="indianred", label="1st stage (integrator, sim)")
+            plt.plot(PSD_residual_mode_4_freq_t_2nd_RL_sim[idx_CL_sim], tETF_mode_4_2nd_RL_sim, ':', color="red", label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_4_freq_t_2nd_int[idx_CL], tETF_mode_4_2nd_int, color="blue", label=f"ETF mode_{mode_4}_2nd_{label_int}")
+            plt.plot(PSD_residual_mode_4_freq_t_2nd_int[idx_CL], tETF_mode_4_2nd_int, color="blue", label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_4_freq_t_2nd_int_sim[idx_CL_sim], tETF_mode_4_2nd_int_sim, ':', color="blue", label=f"ETF mode_{mode_4}_2nd_{label_int_sim}")
+            plt.plot(PSD_residual_mode_4_freq_t_2nd_int_sim[idx_CL_sim], tETF_mode_4_2nd_int_sim, ':', color="blue", label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(PSD_residual_mode_4_freq_t_1st_ideal[idx_CL], tETF_mode_4_1st_ideal, '--', label=f"ETF mode_{mode_4}_1st_{label_ideal}")
-        plt.plot(PSD_residual_mode_4_freq_t_2nd_ideal[idx_CL], tETF_mode_4_2nd_ideal, label=f"ETF mode_{mode_4}_2nd_{label_ideal}")
+        plt.plot(PSD_residual_mode_4_freq_t_1st_ideal[idx_CL], tETF_mode_4_1st_ideal, '--', label=f"1st stage ({label_ideal})")
+        plt.plot(PSD_residual_mode_4_freq_t_2nd_ideal[idx_CL], tETF_mode_4_2nd_ideal, label=f"2nd stage ({label_ideal})")
     plt.title("temporal error transfer functions")
     plt.ylabel("tETF")
     plt.xlabel("frequency (Hz)")
@@ -1191,26 +1206,26 @@ if plot_tPSD:
     plt.yscale("log")
     plt.grid(True, which='both', alpha=0.5)
     plt.minorticks_on()
-    plt.legend(loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(loc='upper left')
 
 
     #5
     plt.figure()
     if RL:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_5_freq_t_1st_RL[idx_CL], tETF_mode_5_1st_RL, '--', color="indianred", label=f"ETF mode_{mode_5}_1st_{label_RL}")
-            plt.plot(PSD_residual_mode_5_freq_t_2nd_RL[idx_CL], tETF_mode_5_2nd_RL, color="red", label=f"ETF mode_{mode_5}_2nd_{label_RL}")
+            plt.plot(PSD_residual_mode_5_freq_t_1st_RL[idx_CL], tETF_mode_5_1st_RL, '--', color="indianred", label="1st stage (integrator)")
+            plt.plot(PSD_residual_mode_5_freq_t_2nd_RL[idx_CL], tETF_mode_5_2nd_RL, color="red", label="2nd stage (CNN + PO4AO)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_5_freq_t_1st_RL_sim[idx_CL_sim], tETF_mode_5_1st_RL_sim, ':', color="indianred", label=f"ETF mode_{mode_5}_1st_{label_int_sim}")
-            plt.plot(PSD_residual_mode_5_freq_t_2nd_RL_sim[idx_CL_sim], tETF_mode_5_2nd_RL_sim, ':', color="red", label=f"ETF mode_{mode_5}_2nd_{label_RL_sim}")
+            plt.plot(PSD_residual_mode_5_freq_t_1st_RL_sim[idx_CL_sim], tETF_mode_5_1st_RL_sim, ':', color="indianred", label="1st stage (integrator, sim)")
+            plt.plot(PSD_residual_mode_5_freq_t_2nd_RL_sim[idx_CL_sim], tETF_mode_5_2nd_RL_sim, ':', color="red", label="2nd stage (CNN + PO4AO, sim)")
     if integrator:
         if plot_onsky:
-            plt.plot(PSD_residual_mode_5_freq_t_2nd_int[idx_CL], tETF_mode_5_2nd_int, color="blue", label=f"ETF mode_{mode_5}_2nd_{label_int}")
+            plt.plot(PSD_residual_mode_5_freq_t_2nd_int[idx_CL], tETF_mode_5_2nd_int, color="blue", label="2nd stage (CNN + integrator)")
         if plot_sim:
-            plt.plot(PSD_residual_mode_5_freq_t_2nd_int_sim[idx_CL_sim], tETF_mode_5_2nd_int_sim, ':', color="blue", label=f"ETF mode_{mode_5}_2nd_{label_int_sim}")
+            plt.plot(PSD_residual_mode_5_freq_t_2nd_int_sim[idx_CL_sim], tETF_mode_5_2nd_int_sim, ':', color="blue", label="2nd stage (CNN + integrator, sim)")
     if ideal:
-        plt.plot(PSD_residual_mode_5_freq_t_1st_ideal[idx_CL], tETF_mode_5_1st_ideal, '--', label=f"ETF mode_{mode_5}_1st_{label_ideal}")
-        plt.plot(PSD_residual_mode_5_freq_t_2nd_ideal[idx_CL], tETF_mode_5_2nd_ideal, label=f"ETF mode_{mode_5}_2nd_{label_ideal}")
+        plt.plot(PSD_residual_mode_5_freq_t_1st_ideal[idx_CL], tETF_mode_5_1st_ideal, '--', label=f"1st stage ({label_ideal})")
+        plt.plot(PSD_residual_mode_5_freq_t_2nd_ideal[idx_CL], tETF_mode_5_2nd_ideal, label=f"2nd stage ({label_ideal})")
     plt.title("temporal error transfer functions")
     plt.ylabel("tETF")
     plt.xlabel("frequency (Hz)")
@@ -1218,7 +1233,7 @@ if plot_tPSD:
     plt.yscale("log")
     plt.grid(True, which='both', alpha=0.5)
     plt.minorticks_on()
-    plt.legend(loc='upper left', bbox_to_anchor=(1.01, 1))
+    legend_sim_last(loc='upper left')
 
 
 
