@@ -28,7 +28,7 @@ def initializeParameterFile():
     # param['windSpeed']             = np.array([1.17, 1.33, 3.72, 7.15, 5.67])  # V0 = 4 m/s -> tau0 =  5.4 ms
     # param['windSpeed']             = np.array([1.46, 1.66, 4.65, 8.94, 7.09])  # V0 = 5 m/s -> tau0 =  4.3 ms
 
-    param['r0'                   ] = 0.07                                     # value of r0 in the visibile in [m]
+    param['r0'                   ] = 0.06                                     # value of r0 in the visibile in [m]
     param['L0'                   ] = 30                                             # value of L0 in the visibile in [m]
     param['fractionnalR0'        ] = np.array([0.45,0.1,0.1,0.25,0.1]).astype(np.float64)
     #param['V0'                   ] = 1.8                       # Cn2 profile

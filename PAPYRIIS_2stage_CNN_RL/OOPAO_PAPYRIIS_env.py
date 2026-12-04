@@ -505,6 +505,7 @@ class OOPAO_environment_PAPYRIIS(gym.Env):
             for i in tqdm.tqdm(range(frames.shape[0]), desc=desc, disable=desc is None):
                 out[i] = resize(frames[i], (j, k), order=5, anti_aliasing=anti_aliasing)
             return out.reshape(*A.shape[:-2], j, k)
+        raise ValueError(f"_rescale_matrix expects a 2D, 3D or 4D array, got ndim={A.ndim} (dtype={A.dtype})")
 
 
 

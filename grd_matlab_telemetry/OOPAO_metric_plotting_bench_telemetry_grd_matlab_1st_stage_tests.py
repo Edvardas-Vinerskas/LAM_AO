@@ -13,17 +13,19 @@ Run from the LAM_OOPAO folder
 """
 
 import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # LAM_AO root, so `functions`, OOPAO, PAPYRIIS_2stage_CNN_RL import
 import numpy as np
 import matplotlib
 matplotlib.use('Agg')  # non-interactive backend: figures are saved to disk instead of shown
 import matplotlib.pyplot as plt
 from functions import *
 
-save_dir = 'PAPYRIIS_2stage_CNN_RL/2026-09-23/PAPYRIIS_arcturus_v2_15000/figures_RL_boil_2nd_fatmoss'   # folder where all figures are saved
+save_dir = 'PAPYRIIS_2stage_CNN_RL/2026-09-23/PAPYRIIS_arcturus_v2_15000/figures_atm_testing'   # folder where all figures are saved
 save_dpi = 200
 os.makedirs(save_dir, exist_ok=True)
 
-plot_onsky    = False   # plot on-sky results (solid/dashed lines)
+plot_onsky    = True   # plot on-sky results (solid/dashed lines)
 plot_sim      = True   # plot simulation results (dotted lines)
 plot_atm      = True   # atmosphere from 1st stage DM commands
 plot_residual = True   # 1st stage residual from CL1OL2
@@ -42,7 +44,7 @@ label_1st_sim = "2nd stage RL"   # legend text for the sim 1st stage residual cu
 # on sky data
 loaddir = 'bench_sky_04_15/arcturus_v7'
 RL_telemetry_1st = np.load(f'{loaddir}/2026-04-16T01_19_12_telemetry_data_RLiter50.npy', allow_pickle = True)
-CL1st_OL_2nd     = np.load(f'{loaddir}/2026-04-16T01_19_37_telemetry_2nd_data_RLiter50_noCRED2.npy', allow_pickle = True)
+CL1st_OL_2nd     = np.load(f'{loaddir}/2026-04-16T01_27_23_telemetry_2nd_data_CL1OL2_noCRED2.npy', allow_pickle = True)
 #2026-04-16T01_27_23_telemetry_2nd_data_CL1OL2_noCRED2
 #2026-04-16T01_23_42_telemetry_2nd_data_pythint_noCRED2
 #2026-04-16T01_19_37_telemetry_2nd_data_RLiter50_noCRED2
@@ -54,10 +56,10 @@ simdir = "PAPYRIIS_2stage_CNN_RL/2026-09-23"
 #results_2nd_stage_CL1OL2_r0_0.070_V0_3.002_L0_30.000_tboil_0.000_multi_layer
 #R_0/results_2nd_stage_r0_0.070_V0_3.002_L0_30.000_tboil_0.000_multi_layer
 simulations = [
-    {"label": "t_boil = 50", "folder": f"{simdir}/PAPYRIIS_arcturus_v2_15000", "file_1st": "first_stage_gain_05_fatmoss/results_1st_stage_r0_0.070_V0_3.002_L0_30.000_tboil_50.000_multi_layer.npz", "file_2nd": "RL_50/results_2nd_stage_r0_0.070_V0_3.002_L0_30.000_tboil_50.000_multi_layer.npz"},
-    {"label": "t_boil = 200", "folder": f"{simdir}/PAPYRIIS_arcturus_v2_15000", "file_1st": "first_stage_gain_05_fatmoss/results_1st_stage_r0_0.070_V0_3.002_L0_30.000_tboil_200.000_multi_layer.npz", "file_2nd": "RL_200/results_2nd_stage_r0_0.070_V0_3.002_L0_30.000_tboil_200.000_multi_layer.npz"},
-    {"label": "t_boil = 400", "folder": f"{simdir}/PAPYRIIS_arcturus_v2_15000", "file_1st": "first_stage_gain_05_fatmoss/results_1st_stage_r0_0.070_V0_3.002_L0_30.000_tboil_400.000_multi_layer.npz", "file_2nd": "RL_400/results_2nd_stage_r0_0.070_V0_3.002_L0_30.000_tboil_50.000_multi_layer.npz"},
-    {"label": "t_boil = 1000", "folder": f"{simdir}/PAPYRIIS_arcturus_v2_15000", "file_1st": "first_stage_gain_05_fatmoss/results_1st_stage_r0_0.070_V0_3.002_L0_30.000_tboil_1000.000_multi_layer.npz", "file_2nd": "RL_1000/results_2nd_stage_r0_0.070_V0_3.002_L0_30.000_tboil_1000.000_multi_layer.npz"},
+    {"label": "r_0 = 0.05", "folder": f"{simdir}/PAPYRIIS_arcturus_v2_15000", "file_1st": "first_stage_gain_05/results_1st_stage_r0_0.050_V0_3.002_L0_30.000_tboil_5.000_multi_layer.npz", "file_2nd": "second_stage_gain_0/results_2nd_stage_CL1OL2_r0_0.050_V0_3.002_L0_30.000_tboil_5.000_multi_layer.npz"},
+    {"label": "r_0 = 0.06", "folder": f"{simdir}/PAPYRIIS_arcturus_v2_15000", "file_1st": "first_stage_gain_05/results_1st_stage_r0_0.060_V0_3.002_L0_30.000_tboil_5.000_multi_layer.npz", "file_2nd": "second_stage_gain_0/results_2nd_stage_CL1OL2_r0_0.060_V0_3.002_L0_30.000_tboil_5.000_multi_layer.npz"},
+    {"label": "r_0 = 0.07", "folder": f"{simdir}/PAPYRIIS_arcturus_v2_15000", "file_1st": "first_stage_gain_05/results_1st_stage_r0_0.070_V0_3.002_L0_30.000_tboil_5.000_multi_layer.npz", "file_2nd": "second_stage_gain_0/results_2nd_stage_CL1OL2_r0_0.070_V0_3.002_L0_30.000_tboil_5.000_multi_layer.npz"},
+    # {"label": "r_0 = 1000", "folder": f"{simdir}/PAPYRIIS_arcturus_v2_15000", "file_1st": "first_stage_gain_05/results_1st_stage_r0_0.070_V0_3.002_L0_30.000_tboil_5.000_multi_layer.npz", "file_2nd": "RL_1000/results_2nd_stage_r0_0.070_V0_3.002_L0_30.000_tboil_1000.000_multi_layer.npz"},
     # {"label": "t_boil = 5", "folder": f"{simdir}/PAPYRIIS_arcturus_v2_15000", "file_1st": "first_stage_gain_05/results_1st_stage_r0_0.070_V0_3.002_L0_30.000_tboil_5.000_multi_layer.npz", "file_2nd": "RL_5/results_2nd_stage_r0_0.070_V0_3.002_L0_30.000_tboil_5.000_multi_layer.npz"},
     # {"label": "t_boil = 0", "folder": f"{simdir}/PAPYRIIS_arcturus_v2_15000", "file_1st": "first_stage_gain_05/results_1st_stage_r0_0.070_V0_3.002_L0_30.000_tboil_0.000_multi_layer.npz", "file_2nd": "RL_0/results_2nd_stage_r0_0.070_V0_3.002_L0_30.000_tboil_0.000_multi_layer.npz"},
 ]

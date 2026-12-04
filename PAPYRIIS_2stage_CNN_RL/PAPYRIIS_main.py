@@ -15,6 +15,17 @@ little description of the CNN problem (central obstruction + sky pupil)
 
 
 
+import os
+import sys
+
+# Make the repo root (for `functions`, `PAPYRIIS_2stage_CNN_RL.*`) and this folder (for bare imports such as
+# `from Papyrus2ndStage import ...` in OOPAO_PAPYRIIS_env.py) importable, whatever the launch directory or method.
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.dirname(_HERE)
+for _p in (_HERE, _ROOT):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
 import numpy as np
 from functions import *
 import time
@@ -49,7 +60,7 @@ def atm_gen(savedir, env, sim_length):
 def proj_1st_stage(loaddir, savedir, env):
     # atm_OPDs_2nd = np.load(f"{loaddir}/atm_OPDs_2nd_{name_tag(env)}_multi_layer.npz")
     # atm_OPDs_2nd = atm_OPDs_2nd["atm_OPDs_2nd"]
-    atm_OPDs_2nd = np.load(f"{loaddir}/atm_OPDs_2nd_{name_tag(env)}_multi_layer.npy")
+    atm_OPDs_2nd = np.load(f"{loaddir}/atm_OPDs_2nd_{name_tag(env)}_multi_layer.npz")["atm_OPDs_2nd"]
     print(f"atm loaded: _{name_tag(env)}_multi_layer")
 
     os.makedirs(savedir, exist_ok = True)
@@ -153,8 +164,8 @@ def run_2nd_stage_CL1OL2(loaddir, savedir, env, sim_length, gain_2nd):
 
 if __name__ == '__main__':
     PAPYRIIS_env = OOPAO_environment_PAPYRIIS()
-    savedir_atm = "PAPYRIIS_2stage_CNN_RL/generated_atm_2nd_stage_150000"
-    savedir_proj = "PAPYRIIS_2stage_CNN_RL/projected_atm_1st_stage_150000"
+    savedir_atm = "PAPYRIIS_2stage_CNN_RL/generated_atm_2nd_stage"
+    savedir_proj = "PAPYRIIS_2stage_CNN_RL/projected_atm_1st_stage"
     savedir_1st = "PAPYRIIS_2stage_CNN_RL/2026-09-23/PAPYRIIS_arcturus_v2_15000/first_stage_gain_05"
     savedir_2nd = "PAPYRIIS_2stage_CNN_RL/2026-09-23/PAPYRIIS_arcturus_v2_15000/second_stage_gain_0"
     simulation_length  = 15000
@@ -169,7 +180,7 @@ if __name__ == '__main__':
     # print(np.sqrt(1 - alpha**2))
 
     
-    atm_gen(savedir = savedir_atm, env = PAPYRIIS_env, sim_length = simulation_length)
+    # atm_gen(savedir = savedir_atm, env = PAPYRIIS_env, sim_length = simulation_length)
     proj_1st_stage(loaddir = savedir_atm, savedir = savedir_proj, env = PAPYRIIS_env)
     run_1st_stage(loaddir = savedir_proj, savedir = savedir_1st, env = PAPYRIIS_env, gainCL = gain_1st, sim_length = simulation_length)
     run_2nd_stage_CL1OL2(loaddir = savedir_1st, savedir = savedir_2nd, env = PAPYRIIS_env, sim_length = simulation_length_2, gain_2nd = gain_2nd)
