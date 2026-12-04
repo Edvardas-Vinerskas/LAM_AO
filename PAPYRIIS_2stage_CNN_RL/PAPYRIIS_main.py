@@ -153,11 +153,11 @@ def run_2nd_stage_CL1OL2(loaddir, savedir, env, sim_length, gain_2nd):
 
 if __name__ == '__main__':
     PAPYRIIS_env = OOPAO_environment_PAPYRIIS()
-    savedir_atm = "/home/evinerskas/FATMOSS/generated_atm_2nd_stage_150000"
-    savedir_proj = "PAPYRIIS_2stage_CNN_RL/projected_atm_1st_stage_150000_fatmoss"
-    savedir_1st = "PAPYRIIS_2stage_CNN_RL/2026-09-23/PAPYRIIS_arcturus_v2_15000/first_stage_gain_05_fatmoss"
-    savedir_2nd = "PAPYRIIS_2stage_CNN_RL/2026-09-23/PAPYRIIS_arcturus_v2_15000/second_stage_gain_0_fatmoss"
-    simulation_length  = 150000
+    savedir_atm = "PAPYRIIS_2stage_CNN_RL/generated_atm_2nd_stage_150000"
+    savedir_proj = "PAPYRIIS_2stage_CNN_RL/projected_atm_1st_stage_150000"
+    savedir_1st = "PAPYRIIS_2stage_CNN_RL/2026-09-23/PAPYRIIS_arcturus_v2_15000/first_stage_gain_05"
+    savedir_2nd = "PAPYRIIS_2stage_CNN_RL/2026-09-23/PAPYRIIS_arcturus_v2_15000/second_stage_gain_0"
+    simulation_length  = 15000
     simulation_length_2= 15000
     gain_1st = 0.5 #best was determined to be 0.5
     gain_2nd = 0 #Best was determined to be 0.1
@@ -169,9 +169,9 @@ if __name__ == '__main__':
     # print(np.sqrt(1 - alpha**2))
 
     
-    # atm_gen(savedir = savedir_atm, env = PAPYRIIS_env, sim_length = simulation_length)
-    # proj_1st_stage(loaddir = savedir_atm, savedir = savedir_proj, env = PAPYRIIS_env)
-    # run_1st_stage(loaddir = savedir_proj, savedir = savedir_1st, env = PAPYRIIS_env, gainCL = gain_1st, sim_length = simulation_length)
+    atm_gen(savedir = savedir_atm, env = PAPYRIIS_env, sim_length = simulation_length)
+    proj_1st_stage(loaddir = savedir_atm, savedir = savedir_proj, env = PAPYRIIS_env)
+    run_1st_stage(loaddir = savedir_proj, savedir = savedir_1st, env = PAPYRIIS_env, gainCL = gain_1st, sim_length = simulation_length)
     run_2nd_stage_CL1OL2(loaddir = savedir_1st, savedir = savedir_2nd, env = PAPYRIIS_env, sim_length = simulation_length_2, gain_2nd = gain_2nd)
 
     #0, 0.1, 0.5, 1, 2, 5

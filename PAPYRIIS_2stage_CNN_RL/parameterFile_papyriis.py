@@ -36,7 +36,7 @@ def initializeParameterFile():
     param['windSpeed']             = np.array([0.88, 0.99, 2.79, 5.37, 4.25]).astype(np.float64)#* param['V0'        ]/6.15                   # wind speed of the different layers in [m.s-1]
     param['windDirection'        ] = np.array([0,72,144,216,288]).astype(np.float64)                          # wind direction of the different layers in [degrees]
     param['altitude'             ] = np.array([0, 1000,5000,10000,12000]).astype(np.float64)             # altitude of the different layers in [m]
-    param['t_boiling'            ] = np.array([400, 400, 400, 400, 400]).astype(np.float64)
+    param['t_boiling'            ] = np.array([5, 5, 5, 5, 5]).astype(np.float64)
 # taskset -c 2 python3 PAPYRIIS_main.py
     """
     param['r0'                   ] = 0.05                             

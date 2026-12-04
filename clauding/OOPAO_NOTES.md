@@ -165,3 +165,10 @@ modifies the source's OPD. The operators only call these relays.
 4. Boiling with a long `t_boiling` (400 s) costs 90 % of `atm.update()` and decorrelates almost nothing.
 5. `InteractionMatrix` breaks with `OOPAO_GPU_RESIDENT=1`.
 6. The backend is fixed at the first import: setting `OOPAO_BACKEND` later only prints a warning.
+7. The repository's ZWFS classes (`vZWFS/ZWFS.py`, `ZWFS_mine.py`) are NumPy only. With `OOPAO_GPU_RESIDENT=1`,
+   `OOPAO_environment_PAPYRIIS` fails at construction (`ZWFS.propagation` mixes CuPy and NumPy). Checked on 2026-12-03:
+   it runs end to end with `OOPAO_BACKEND=cuda` and residency off. `vZWFS/ZWFS_v2.py` / `ZWFS2_v2.py` (used by
+   `vZWFS/ZWFS_tutorial.py`) are the backend-aware rewrite. With the PAPYRIIS second-stage parameters (90 px,
+   `zpf` 50, same camera), they give the same noise-free frames as `ZWFS2_mine` (1e-15). Measured per vZWFS measurement
+   with noise: 4.1 ms on the CPU, 5.9 ms on the GPU, 6.3 ms GPU-resident; the old class takes about 5 ms. The arrays are
+   too small for the GPU to help.
